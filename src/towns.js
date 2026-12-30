@@ -5,7 +5,9 @@ import { vertexMat } from './scenery.js';
 import { canvasTex } from './textures.js';
 import { TOWNS, SPAN } from './jobs.js';
 import { ROAD, FAIR } from './worlddef.js';
-import { goat } from './figures.js';
+import { goat, levels as detailed } from './figures.js';
+import { bullockCart } from './vehicles.js';
+import { NEAR, clayMat, folkMat } from './clay.js';
 
 const DEVA = '"Kohinoor Devanagari", "Nirmala UI", "Noto Sans Devanagari", FreeSans, sans-serif';
 const archText = (t) => canvasTex('arch-' + t.id, 1024, 128, (g, w, h) => {
@@ -95,17 +97,6 @@ function hill(b, solid) {
 }
 const SIGHTS = { fort: [fort, 21], temple: [temple, 21], market: [market, 17], pandal: [pandal, 16], hill: [hill, 14] };
 
-/** A bullock cart at rest, loaded with sugarcane. */
-function bullockCart(b) {
-  b.box(0, 0.85, -0.5, 1.5, 0.12, 2.6, '#8a5a34').beam([0, 0.9, 0.7], [0, 1.0, 3.4], 0.1, '#7a4a2a').beam([-0.8, 1.08, 3.2], [0.8, 1.08, 3.2], 0.1, '#7a4a2a');
-  for (const s of [-1, 1]) {
-    for (let i = 0; i < 12; i++) { const a = (i / 12) * 6.2832, c = ((i + 1) / 12) * 6.2832, P = (t, r) => [s * 0.86, 0.72 + Math.sin(t) * r, -0.5 + Math.cos(t) * r]; b.beam(P(a, 0.66), P(c, 0.66), 0.11, '#5a3a22'); if (i % 2) b.beam([s * 0.86, 0.72, -0.5], P(a, 0.66), 0.06, '#c9391f'); }
-    b.blob(s * 0.5, 1.05, 2.5, 0.27, 0.34, 0.75, '#efe6d6', { jag: 0.03, detail: 1 }).blob(s * 0.5, 1.42, 2.9, 0.15, 0.2, 0.2, '#efe6d6', { jag: 0 }).blob(s * 0.5, 1.25, 3.5, 0.14, 0.16, 0.27, '#efe6d6', { jag: 0 });
-    for (const x of [-0.13, 0.13]) { for (const z of [2.05, 2.95]) b.beam([s * 0.5 + x, 0, z], [s * 0.5 + x, 0.85, z], 0.12, '#e4d9c4'); b.beam([s * 0.5 + x * 0.6, 1.4, 3.45], [s * 0.5 + x * 1.5, 1.8, 3.4], 0.05, s > 0 ? '#e8590c' : '#1971c2'); }
-  }
-  for (let i = 0; i < 26; i++) b.beam([-0.6 + (i % 7) * 0.2, 1.05 + Math.floor(i / 7) * 0.17, -2.2], [-0.62 + (i % 7) * 0.205, 1.1 + Math.floor(i / 7) * 0.17, 1.0], 0.13, i % 3 ? '#8f7a3e' : '#7aa04a');
-}
-
 /**
  * Builds every town into the world.
  * @returns places for the city to fill: [{ town, at(along, lat), stalls: [[x, y, z, h]], far }]
@@ -134,12 +125,12 @@ export function buildTowns(world) {
       b.at(x, y, z, h);
       const solid = (dx, dz, hx, hz) => world._box(x + co * dx + si * dz, z - si * dx + co * dz, hx, hz, h);
       sight(b, solid, t.id === 'jejuri');
-      if (t.sight === 'market') for (let i = 0; i < 7; i++) { const g = new THREE.Mesh(goat(i), vertexMat()), dx = -3 + (i % 4) * 2, dz = 8 + (i >> 2) * 2; g.position.set(x + co * dx + si * dz, y, z - si * dx + co * dz); g.rotation.y = i * 2.1; world.scene.add(g); }
+      if (t.sight === 'market') for (let i = 0; i < 7; i++) { const g = detailed((q) => goat(i, q), folkMat(), NEAR.folk), dx = -3 + (i % 4) * 2, dz = 8 + (i >> 2) * 2; g.position.set(x + co * dx + si * dz, y, z - si * dx + co * dz); g.rotation.y = i * 2.1; world.scene.add(g); }
       if (t.sight === 'hill') world._panel(x + co * -8 + si * 1.5, y + 6.45, z - si * -8 + co * 1.5, h, 9.4, 2.6, board('chikki', 'लोणावळा चिक्की', 'CHIKKI · FUDGE · TEA', '#c92a2a', '#ffe066'));
       // Stalls along both sides, leaving room at the stop and in front of the sight.
       for (let a = -50; a <= 50; a += 6.4) { if (Math.abs(a) > 9) place.stalls.push(at(a, t.side * (hw + 4.6))); if (Math.abs(a - 4) > 25) place.stalls.push(at(a, far * (hw + 4.6))); }
       const c = at(-46, far * (hw + 9.5));
-      b.at(c[0], c[1], c[2], c[3] + 1.9); bullockCart(b);
+      { const m = detailed(bullockCart, clayMat(), NEAR.cars); m.position.set(c[0], c[1], c[2]); m.rotation.y = c[3] + 1.9; world.scene.add(m); }
       world._box(c[0] + Math.sin(c[3] + 1.9) * 0.7, c[2] + Math.cos(c[3] + 1.9) * 0.7, 1, 2.8, c[3] + 1.9);
     }
     const m = new THREE.Mesh(b.geometry(), vertexMat());

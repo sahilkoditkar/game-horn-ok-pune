@@ -11,6 +11,8 @@ import { Car, STEP } from './car.js';
 import { CAR, carSpec, REGIONS } from './data.js';
 import { CityLife } from './citylife.js';
 import { personMesh, cargoMesh } from './figures.js';
+import { setDetail } from './clay.js';
+import { lookFrom } from './troop.js';
 import { townNear } from './towns.js';
 import { PUNE_TRAFFIC, BED } from './vehicles.js';
 import { STOPS, STOP, TOWNS, shiftJobs, returnJob, PEOPLE, CARGO, Trip, destination, jobTitle, jobColor, jobWants, jobHail } from './jobs.js';
@@ -112,6 +114,7 @@ export class HireMode {
 
   *load() {
     const { app } = this, q = app.engine.q, lv = app.engine.level;
+    setDetail(lv);
     this.world = new World(app.engine);
     for (const s of this.world.build()) yield s;
     this.scene = this.world.scene;
@@ -426,6 +429,8 @@ export class HireMode {
     this._job(dt);
     if (!this.hud) return; // the shift ended and a menu took over
     this._loadLook(dt);
+    if (this.eased !== this.app.engine.scale) { this.eased = this.app.engine.scale; setDetail(this.app.engine.level, this.eased); }
+    lookFrom(view.rig.cam);
     this.city.update(dt, car, { guide: this.guide, traffic: this.traffic });
     view.events(fx);
     view.draw(this.acc / STEP, dt, fx, { heightAt: (x, z) => world.height(x, z) });

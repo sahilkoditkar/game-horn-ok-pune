@@ -48,7 +48,7 @@ export class Showroom {
     if (this.id === id && this.color === color) return;
     if (this.id !== id || !this.model) {
       this.model?.dispose();
-      this.model = new CarModel(CAR[id], color || CAR[id].color, { lo: false });
+      this.model = new CarModel(CAR[id], color || CAR[id].color);
       this.table.add(this.model.root);
       this.pop = 1;
     } else this.model.setColor(color);

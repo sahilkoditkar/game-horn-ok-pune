@@ -2,44 +2,20 @@
 import * as THREE from 'three';
 import { base, cityDist, LIMIT } from './worlddef.js';
 import { collideCars } from './crash.js';
-import { bakedCar, bakedMaterial } from './carmodel.js';
-import { Builder } from './geo.js';
+import { bakedCar } from './carmodel.js';
+import { LEVELS, NEAR, clayMat } from './clay.js';
 import { CAR } from './data.js';
 import { rng, wrapAngle, clamp, damp, lerp } from './util.js';
 
 const COLORS = ['#c9ced1', '#f1efe8', '#3b4048', '#8c1c2b', '#2f5f8a', '#6d7f6a', '#b58a4a', '#1f2226'];
 
-function boxVehicle(kind) {
-  const b = new Builder(), dark = '#1b1e21', glass = '#141c22';
-  const wheel = (x, z, r = 0.42) => { for (const s of [-1, 1]) { b.beam([s * (x - 0.26), r, z], [s * x, r, z], 0.01, dark); for (let i = 0; i < 12; i++) { const a = (i / 12) * 6.2832, c = ((i + 1) / 12) * 6.2832, P = (t, q) => [s * q, r + Math.sin(t) * r, z + Math.cos(t) * r]; b.quad(P(a, x - 0.26), P(a, x), P(c, x), P(c, x - 0.26), dark); b.quad(P(c, x - 0.26), P(c, x), P(a, x), P(a, x - 0.26), dark); b.tri([s * x, r, z], P(a, x), P(c, x), '#6d747a'); b.tri([s * x, r, z], P(c, x), P(a, x), '#6d747a'); } } };
-  if (kind === 'bus') {
-    b.box(0, 0.4, 0, 2.5, 2.75, 10.4, '#e0a92e', { bottom: true, top: '#efe9da' }).box(0, 1.55, 0.1, 2.54, 1.0, 9.6, glass, { top: '#e0a92e' }).box(0, 1.3, 5.21, 2.2, 1.45, 0.04, glass).box(0, 1.6, -5.21, 2.0, 1.0, 0.04, glass);
-    for (const s of [-1, 1]) { b.box(s * 0.95, 0.75, 5.22, 0.34, 0.2, 0.04, '#fffbe8'); b.box(s * 1.0, 0.8, -5.22, 0.26, 0.26, 0.04, '#c3190f'); }
-    wheel(1.25, 3.2, 0.48); wheel(1.25, -3.1, 0.48);
-  } else if (kind === 'truck') {
-    b.box(0, 0.55, 2.7, 2.35, 2.25, 2.0, '#b4412f', { bottom: true }).box(0, 1.6, 3.72, 2.1, 0.95, 0.04, glass).box(0, 1.65, 2.95, 2.38, 0.8, 0.9, glass, { top: '#b4412f' }).box(0, 0.45, -0.8, 1.2, 0.35, 7.2, dark, { bottom: true });
-    b.box(0, 0.95, -1.15, 2.45, 2.55, 5.6, '#eceae3', { bottom: true }).box(0, 1.7, -1.15, 2.48, 0.5, 5.4, '#2f7f86', { top: '#eceae3' });
-    for (const s of [-1, 1]) { b.box(s * 0.85, 0.75, 3.72, 0.32, 0.2, 0.04, '#fffbe8'); b.box(s * 0.95, 0.65, -4.0, 0.3, 0.16, 0.06, '#c3190f'); }
-    wheel(1.2, 2.7, 0.48); wheel(1.2, -2.6, 0.48);
-  } else {
-    b.box(0, 0.32, 0, 1.95, 0.95, 4.9, '#eef0ee', { bottom: true }).box(0, 1.27, -0.5, 1.85, 0.95, 3.8, '#eef0ee');
-    b.quad([-0.92, 1.27, 1.95], [0.92, 1.27, 1.95], [0.85, 2.2, 1.35], [-0.85, 2.2, 1.35], glass).tri([0.925, 1.27, 1.95], [0.925, 1.27, 1.4], [0.925, 2.2, 1.38], glass).tri([-0.925, 1.27, 1.4], [-0.925, 1.27, 1.95], [-0.925, 2.2, 1.38], glass);
-    b.box(0, 1.4, 0.75, 1.88, 0.62, 0.9, glass, { top: '#eef0ee' }).box(0, 1.4, -2.41, 1.5, 0.6, 0.04, glass);
-    for (const s of [-1, 1]) { b.box(s * 0.72, 0.82, 2.46, 0.34, 0.2, 0.04, '#fffbe8'); b.box(s * 0.84, 0.9, -2.46, 0.18, 0.4, 0.04, '#c3190f'); }
-    wheel(0.98, 1.55, 0.36); wheel(0.98, -1.5, 0.36);
-  }
-  const g = b.geometry();
-  g.userData.shared = true;
-  return g;
-}
-
-const BOXED = { van: { len: 4.9, wid: 1.95, mass: 1900, v: 0.92 }, bus: { len: 10.4, wid: 2.5, mass: 9000, v: 0.78 }, truck: { len: 7.8, wid: 2.45, mass: 6500, v: 0.82 } };
+const made = {};
 
 export class Traffic {
   /** @param kinds what drives about, with weights: see PUNE_TRAFFIC */
   constructor(scene, graph, count, kinds) {
     this.graph = graph;
-    this.kinds = kinds.map((k) => ({ v: 1, ...(k.box ? BOXED[k.box] : CAR[k.id]), ...k }));
+    this.kinds = kinds.map((k) => ({ v: 1, ...CAR[k.id], ...k }));
     this.reach = 250; // how far away traffic may appear
     // Points along every road that carries traffic, to pick starting places from.
     this.spots = [];
@@ -48,10 +24,10 @@ export class Traffic {
     this.R = rng((Date.now() & 0xffff) + 1);
     this.cars = [];
     this.scene = scene;
-    this.boxes = {};
+    this.shapes = {}; // one of each kind, at each level of detail
     this.p = {}; this.o = {};
     for (let i = 0; i < count; i++) {
-      const mesh = new THREE.Mesh(new THREE.BufferGeometry(), bakedMaterial());
+      const mesh = new THREE.Mesh(new THREE.BufferGeometry(), clayMat());
       mesh.castShadow = true;
       mesh.visible = false;
       mesh.rotation.order = 'YXZ';
@@ -60,13 +36,18 @@ export class Traffic {
     }
   }
 
+  /** Everything on wheels is made once and kept. */
+  built(k, q) { return (made[k.box + q] ||= k.make(q)); }
+
   _dress(c) {
     const R = this.R, k = this._weighted();
     c.kind = k;
     c.yield = 0; c.shift = 0; c.stop = 0; c.still = 0;
     c.halfL = k.len / 2; c.halfW = k.wid / 2; c.mass = k.mass;
     c.inertia = (k.mass * (k.len ** 2 + k.wid ** 2)) / 12;
-    c.mesh.geometry = k.box ? (this.boxes[k.box] ||= k.geo ? k.geo() : boxVehicle(k.box)) : bakedCar(CAR[k.id], R.pick(COLORS), { wheels: true, tails: true });
+const color = k.box ? '' : R.pick(COLORS), id = (k.box || k.id) + color;
+    c.shape = this.shapes[id] ||= LEVELS.map((q) => (k.box ? this.built(k, q) : bakedCar(CAR[k.id], color, q)));
+    c.mesh.geometry = c.shape[2];
   }
 
   /** Which roads are near, and how many vehicles they can hold: open country has fewer roads, but one sees further. */
@@ -198,6 +179,8 @@ export class Traffic {
       const g = (base(c.x + s * e, c.z + k * e) - base(c.x - s * e, c.z - k * e)) / (2 * e);
       c.mesh.position.set(c.x, y + 0.02 + c.edge.road.lift, c.z);
       c.mesh.rotation.set(-Math.atan(g), c.h, 0);
+      c.mesh.castShadow = dp < 85;
+      c.mesh.geometry = c.shape[dp < NEAR.cars[0] + c.halfL ? 0 : dp < NEAR.cars[1] + c.halfL ? 1 : 2];
     }
     return hits;
   }

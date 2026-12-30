@@ -6,12 +6,13 @@ import { vertexMat } from './scenery.js';
 import { canvasTex } from './textures.js';
 import { rng, damp, clamp, lerp } from './util.js';
 import { WADA, STOP, SPAN } from './jobs.js';
-import { person, cow, dog, weddingHorse, palkhi } from './figures.js';
+import { person, cow, dog, weddingHorse, palkhi, lookMat } from './figures.js';
 import { rickshaw, scooter } from './vehicles.js';
+import { NEAR, clayMat, folkMat, showMat } from './clay.js';
+import { Troop } from './troop.js';
 import { buildTowns, townNear } from './towns.js';
 import { audio } from './audio.js';
 
-const FACE = { jag: 0, detail: 1 };
 
 // --- street furniture ------------------------------------------------------------------------------------------
 // The first six are found in the city, all of them out of town.
@@ -32,8 +33,6 @@ function stall(i) {
   b.box(0, 0.12, 0.35, 2.2, 0.76, 0.7, '#8a5a34', { top: '#c08a56' }).box(0, 0.2, 0.71, 2.0, 0.5, 0.02, c);
   const R = rng(50 + i), t = 0.88;
   if (i === 0) { b.cyl(-0.6, t, 0.3, 0.2, 0.24, 0.3, 10, '#adb5bd'); for (let k = 0; k < 10; k++) b.cyl(0.0 + (k % 5) * 0.2, t, 0.2 + (k > 4 ? 0.22 : 0), 0.045, 0.055, 0.12, 6, '#c98a4b'); } else if (i === 1 || i === 4) { b.cyl(-0.55, t, 0.35, 0.3, 0.38, 0.16, 12, '#343a40', { capColor: i === 4 ? '#e8590c' : '#d9a441' }); for (let k = 0; k < 9; k++) b.blob(0.1 + (k % 3) * 0.3, t + 0.09, 0.15 + Math.floor(k / 3) * 0.2, 0.11, 0.09, 0.1, k % 2 ? '#e0a35c' : '#d08a2e', { jag: 0.1 }); } else if (i === 5) { for (let k = 0; k < 18; k++) b.box(-0.9 + (k % 6) * 0.35, t + Math.floor(k / 6) * 0.07, 0.35, 0.3, 0.06, 0.4, R.pick(['#e03131', '#1971c2', '#f08c00', '#f1efe8', '#2f9e44'])); } else if (i === 6) { for (let k = 0; k < 24; k++) b.box(-0.9 + (k % 8) * 0.26, t + (k >> 3) * 0.1, 0.2 + (k >> 3) * 0.12, 0.22, 0.1, 0.24, ['#d9a441', '#c77d2a', '#ffd43b'][k % 3]); } else if (i === 7) { for (let k = 0; k < 5; k++) b.cyl(-0.85 + k * 0.42, t, 0.35, 0.2, 0.02, 0.36, 10, k % 2 ? '#ffc400' : '#ffd43b'); } else if (i === 8) { b.cyl(-0.6, t, 0.35, 0.34, 0.34, 0.05, 12, '#343a40', { capColor: '#e9d8a6' }).cyl(0.1, t, 0.35, 0.2, 0.26, 0.24, 12, '#adb5bd', { capColor: '#e0a800' }); for (let k = 0; k < 5; k++) b.cyl(0.62, t + k * 0.035, 0.35, 0.2, 0.2, 0.03, 10, '#e9d8a6'); } else if (i === 10) { for (let k = 0; k < 14; k++) b.beam([-0.95 + k * 0.05, t - 0.6, 0.72], [-0.75 + k * 0.05, t + 1.0, 0.1], 0.05, k % 2 ? '#7aa04a' : '#a89a4a'); b.cyl(0.4, t, 0.35, 0.2, 0.2, 0.42, 10, '#c92a2a').cyl(0.85, t, 0.35, 0.05, 0.06, 0.15, 6, '#d8e8a0'); } else { const cs = { 2: ['#ff922b', '#e03131', '#ffd43b', '#74b816'], 9: ['#b5476d', '#c9a26a', '#a63d62', '#d0ad78'], 11: ['#8fbf5a', '#a6cf6e', '#7fae4c', '#9cc766'] }[i] || ['#ff922b', '#ffd43b', '#f783ac', '#fff4e0']; for (let k = 0; k < 28; k++) b.blob(-0.92 + (k % 7) * 0.3, t + 0.09, 0.12 + Math.floor(k / 7) * 0.17, 0.12, 0.11, 0.11, cs[Math.floor((k % 7) / 2)], { jag: 0.05, detail: 0 }); }
-  // The keeper behind the counter.
-  b.cyl(0.35, 0.1, -0.3, 0.2, 0.21, 1.3, 7, ['#fff4e0', '#a5d8ff', '#ffd43b'][i % 3]).blob(0.35, 1.57, -0.3, 0.12, 0.14, 0.12, '#9a6a45', FACE).blob(0.35, 1.64, -0.33, 0.13, 0.1, 0.12, '#17130f', { jag: 0, detail: 1 });
   return b.geometry();
 }
 /** The Dilli Darwaza: two round bastions, a pointed arch, spiked doors and a balcony above. */
@@ -57,7 +56,8 @@ function wadaGate() {
   return b.geometry();
 }
 
-const CROWD = [['sari', 0], ['kurta', 0], ['shirt', 0], ['sari', 1], ['shirt', 1], ['student', 0], ['kurta', 1], ['sari', 2], ['kid', 0], ['shirt', 2], ['sari', 3], ['kid', 1]];
+const CROWD = [['sari', 0], ['kurta', 0], ['shirt', 0], ['sari', 1], ['shirt', 1], ['student', 0], ['kurta', 1], ['sari', 2], ['kid', 0], ['shirt', 2], ['salwar', 0], ['kid', 1],
+  ['sari', 3], ['shirt', 3], ['office', 0], ['aaji', 0], ['kurta', 2], ['salwar', 1], ['shirt', 4], ['farmer', 0], ['sari', 4], ['kid', 2], ['student', 1], ['kurta', 4]];
 const KITES = ['#ff4b2b', '#ffc83d', '#4dabf7', '#69db7c', '#f783ac', '#9775fa'];
 /*
  * Processions. Each member: [figure, variation, metres behind the front, sideways, how much they dance].
@@ -83,6 +83,7 @@ export class CityLife {
     this.R = rng(2024);
     this.streets = W.roads.filter((r) => r.kind === 'street');
     this.busy = []; // spots already taken
+    this.herds = [];
     this.sets = []; // things drawn only when close: { meshes, list: [[x, z, matrix]], range }
     this.o = new THREE.Object3D(); this.o.rotation.order = 'YXZ';
     this.towns = buildTowns(world);
@@ -118,6 +119,17 @@ export class CityLife {
     });
     this.sets.push({ meshes, range, list: places.map(([x, y, z, h]) => { o.position.set(x, y, z); o.rotation.set(0, h, 0); o.scale.setScalar(1); o.updateMatrix(); return [x, z, o.matrix.clone()]; }) });
   }
+  /** The same for things worth drawing in full from close by. */
+  _herd(make, mat, places, range, near = NEAR.cars) {
+    if (!places.length) return;
+    const o = this.o;
+    this.herds.push({ range, troop: new Troop(this.scene, make, mat, places.length, near, { walks: near === NEAR.folk }), list: places.map(([x, y, z, h]) => { o.position.set(x, y, z); o.rotation.set(0, h, 0); o.scale.setScalar(1); o.updateMatrix(); return [x, z, o.matrix.clone()]; }) });
+  }
+  /** Everything that stands still but is drawn as finely as its distance asks. */
+  _still(car) {
+    for (const { troop, list, range } of this.herds) { for (const [x, z, m] of list) { const d = Math.hypot(x - car.x, z - car.z); if (d < range) troop.add(m, d); } troop.flush(); }
+    for (const { troop, at } of [this.sellers, { troop: this.herd, at: this.cows }]) { at.forEach((q, i) => { const d = Math.hypot(q.position.x - car.x, q.position.z - car.z); if (d < 190) troop.add(q.matrix, d, i, 0); }); troop.flush(); }
+  }
   _show(car) {
     for (const { meshes, list, range } of this.sets) {
       let n = 0;
@@ -152,6 +164,9 @@ export class CityLife {
     }
     for (const { town, stalls } of this.towns) stalls.forEach((q, i) => { if (!this._free(q[0], q[2], 1.3, 2)) return; at[i % 2 ? town.sells : [0, 1, 4, 10, 2][(i >> 1) % 5]].push(q); this.busy.push([q[0], q[2], 2]); });
     this.stallCount = 0;
+    const keep = [[], [], [], []];
+    at.forEach((l, k) => l.forEach(([x, y, z, h], n) => keep[(k + n) % 4].push([x + Math.cos(h) * 0.35 - Math.sin(h) * 0.32, y + 0.02, z - Math.sin(h) * 0.35 - Math.cos(h) * 0.32, h])));
+    [['shirt', 1], ['sari', 4], ['kurta', 3], ['shirt', 3]].forEach(([look, i], k) => this._herd((q) => person(look, i, { q }), lookMat(look), keep[k], 200, NEAR.folk));
     at.forEach((list, k) => {
       this.stallCount += list.length;
       for (const [x, , z, h] of list) this.world._box(x, z, 1.25, 0.95, h);
@@ -162,14 +177,14 @@ export class CityLife {
 
   /** Rickshaw stands and rows of parked scooters at the edge of the pavement. */
   _parked() {
-    const R = this.R, rick = [], scoot = [[], []];
+    const R = this.R, rick = [], scoot = [[], [], [], []];
     const row = (kind, at, n, gap) => {
       // at(k) gives [x, z, heading] for the kth one. All or nothing.
       const spots = Array.from({ length: n }, (_, k) => at(k * gap));
       if (spots.some(([x, z]) => !this._free(x, z, kind === 'rick' ? 0.8 : 0.45, 0.7))) return false;
       for (const [x, z, h] of spots) {
         const q = [x, this.world.height(x, z), z, h];
-        if (kind === 'rick') { rick.push(q); this.world._box(x, z, 0.65, 1.25, h); } else { scoot[R.int(0, 1)].push(q); this.world._circle(x, z, 0.4); }
+        if (kind === 'rick') { rick.push(q); this.world._box(x, z, 0.65, 1.25, h); } else { scoot[R.int(0, 3)].push(q); this.world._circle(x, z, 0.4); }
       }
       for (const [x, z] of spots) this.busy.push([x, z, 1.2]);
       return true;
@@ -189,9 +204,9 @@ export class CityLife {
       row('scoot', (d) => { const q = at(-24 + d, t.side * (hw + 1.7)); return [q[0], q[2], q[3] + Math.PI]; }, 7, 1);
       row('scoot', (d) => { const q = at(-12 + d, -t.side * (hw + 1.7)); return [q[0], q[2], q[3] + Math.PI]; }, 5, 1);
     }
-    this.parkedCount = rick.length + scoot[0].length + scoot[1].length;
-    this._set([[rickshaw(true), vertexMat(), true]], rick, 170);
-    scoot.forEach((l, i) => this._set([[scooter(i * 3, true), vertexMat(), true]], l, 130));
+    this.parkedCount = rick.length + scoot.reduce((n, l) => n + l.length, 0);
+    this._herd((q) => rickshaw(true, q), clayMat(), rick, 170);
+    scoot.forEach((l, i) => this._herd((q) => scooter(i, true, q), clayMat(), l, 130));
   }
 
   /** Paper flags and marigold strings from one side of the road to the other. */
@@ -220,16 +235,17 @@ export class CityLife {
   }
 
   _cows() {
-    const g = cow(), R = this.R;
+    const R = this.R;
     this.cows = [];
     const put = (x, z) => {
       if (!this._free(x, z, 1.4, 1.8)) return;
-      const m = new THREE.Mesh(g, vertexMat());
-      m.position.set(x, this.world.height(x, z), z); m.rotation.y = R.range(0, 6.28); m.castShadow = true;
-      this.scene.add(m); this.busy.push([x, z, 2.5]); this.world._circle(x, z, 0.8); this.cows.push(m);
+      const m = new THREE.Object3D();
+      m.position.set(x, this.world.height(x, z), z); m.rotation.y = R.range(0, 6.28); m.updateMatrix();
+      this.busy.push([x, z, 2.5]); this.world._circle(x, z, 0.8); this.cows.push(m);
     };
     for (let t = 0; t < 400 && this.cows.length < 9; t++) { const r = R.pick(this.streets), p = r.path, i = R.int(6, p.n - 7), l = (R() < 0.5 ? 1 : -1) * (p.hw + 2.4); put(p.X[i] + p.TZ[i] * l, p.Z[i] - p.TX[i] * l); }
     for (const { town: t, at } of this.towns) for (const a of [-37, 29]) { const q = at(a, t.side * (W.ROAD[t.road].path.hw + 8.5)); put(q[0], q[2]); }
+    this.herd = new Troop(this.scene, cow, folkMat(), this.cows.length, NEAR.folk);
   }
 
   /** Balloon sellers: a man and a cloud of balloons. */
@@ -240,7 +256,8 @@ export class CityLife {
     for (const id of ['fc', 'camp', 'station', 'koregaon', 'vimannagar']) { const s = STOP[id], c = Math.sin(s.h), k = Math.cos(s.h); at.push([s.wx + c * 9 + (s.wx - s.x) * 0.15, s.wz + k * 9 + (s.wz - s.z) * 0.15]); }
     for (const { town: t, at: q } of this.towns) { const v = q(8.5, t.side * (W.ROAD[t.road].path.hw + 2.6)); at.push([v[0], v[2]]); }
     const places = at.filter(([x, z]) => this._free(x, z, 0.5, 0.9)).map(([x, z]) => { this.busy.push([x, z, 1]); return [x, this.world.height(x, z), z, R.range(0, 6)]; });
-    this._set([[b.geometry(), vertexMat(), true], [person('shirt', 3), vertexMat(), true]], places, 190);
+    this._set([[b.geometry(), vertexMat(), true]], places, 190);
+    this.sellers = { troop: new Troop(this.scene, (q) => person('shirt', 5, { q }), folkMat(), Math.max(1, places.length), NEAR.folk), at: places.map(([x, y, z, h]) => { const o = new THREE.Object3D(); o.position.set(x, y, z); o.rotation.y = h; o.updateMatrix(); return o; }) };
   }
 
   // --- the crowd -------------------------------------------------------------------------------------------------
@@ -248,17 +265,21 @@ export class CityLife {
     const per = Math.max(1, Math.round(count / CROWD.length));
     this.people = [];
     this.meshes = CROWD.map(([look, i]) => {
-      const m = this._moving(person(look, i), per);
+      const m = this._moving(look, i, per);
       for (let k = 0; k < per; k++) this.people.push({ m, k, on: false, away: 0, jump: 0, t: 0, dance: 0 });
       return m;
     });
   }
-  _moving(geo, n) {
+  _flock(geo, n) {
     const m = new THREE.InstancedMesh(geo, vertexMat(), n);
     m.castShadow = true; m.frustumCulled = false;
     m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.scene.add(m);
     return m;
+  }
+  _moving(look, i, n) {
+    const make = look === 'horse' ? weddingHorse : look === 'palkhi' ? palkhi : (q) => person(look, i, { q });
+    return new Troop(this.scene, make, look === 'horse' || look === 'palkhi' ? showMat() : lookMat(look), n, NEAR.folk);
   }
 
   /** Stretches of pavement near the player: [road, sample], city streets and towns. */
@@ -297,30 +318,31 @@ export class CityLife {
     // The ground is slow to look up and hardly changes in a few steps.
     if (q.away > 0.1 || !((q.wait = (q.wait || 0) - 1) > 0)) { q.y = this.world.height(px, pz); q.wait = 8 + (q.k % 5); }
     const y = q.y, walking = q.v > 0 && q.away < 0.4, b = q.dance;
-    const hop = b ? Math.abs(Math.sin(this.beat * Math.PI + q.t)) * 0.24 * b : walking ? Math.abs(Math.sin(q.t * 5.5)) * 0.045 : 0;
+    const hop = b ? Math.abs(Math.sin(this.beat * Math.PI + q.t)) * 0.24 * b : walking ? Math.abs(Math.cos(q.t * 5.5)) * 0.022 : 0;
     o.position.set(px, y + Math.sin((q.jump / 0.35) * Math.PI) * 0.5 + hop, pz);
-    o.rotation.set(0, (walking || face ? g.h + (q.dir < 0 ? Math.PI : 0) : Math.atan2(-g.tz * q.side, g.tx * q.side)) + (b > 0.6 ? Math.sin(this.beat * 1.57 + q.t * 3) * 0.7 * b : 0), b ? Math.sin(this.beat * Math.PI + q.t) * 0.12 * b : walking ? Math.sin(q.t * 5.5) * 0.055 : Math.sin(q.t * 1.3) * 0.015);
+    o.rotation.set(0, (walking || face ? g.h + (q.dir < 0 ? Math.PI : 0) : Math.atan2(-g.tz * q.side, g.tx * q.side)) + (b > 0.6 ? Math.sin(this.beat * 1.57 + q.t * 3) * 0.7 * b : 0), b ? Math.sin(this.beat * Math.PI + q.t) * 0.12 * b : walking ? Math.sin(q.t * 5.5) * 0.02 : Math.sin(q.t * 1.3) * 0.012);
     o.scale.setScalar(1); o.updateMatrix();
-    q.m.setMatrixAt(q.k, o.matrix);
+    // Dancers, drummers and flags keep time with the music; everyone else walks at their own pace.
+    const beat = this.beat * Math.PI + (b ? q.t : 0);
+    q.m.add(o.matrix, d, b || q.keeps ? beat : q.t * 5.5, b ? b : walking || q.away > 0.1 ? 1 : q.keeps ? 1 : 0);
     return d;
   }
-  _hide(q) { this.o.scale.setScalar(0); this.o.updateMatrix(); q.m.setMatrixAt(q.k, this.o.matrix); }
 
   _people(dt, car) {
     let turn = 0;
     for (const q of this.people) {
-      if (!q.on) { this._spawn(q, car.x, car.z, !this.warm); if (!q.on) { this._hide(q); continue; } }
+      if (!q.on) { this._spawn(q, car.x, car.z, !this.warm); if (!q.on) continue; }
       const p = q.r.path;
       q.t += dt;
       q.s += q.dir * q.v * dt * (q.away > 0.2 ? 0 : 1) + (q.cross ? q.dir * dt * 3.5 : 0);
       if (q.s < q.s0 || q.s > q.s1) { if (p.closed) q.s = (q.s + p.length) % p.length; else { q.dir *= -1; q.s = clamp(q.s, q.s0, q.s1); } }
       const d = this._pose(q, dt, car);
-      if (d > (q.r.kind === 'street' ? 150 : 235)) { q.on = false; this._hide(q); continue; }
+      if (d > (q.r.kind === 'street' ? 150 : 235)) { q.on = false; continue; }
       // Hurry over side streets. Looking that up is slow, so everyone gets a turn every eighth frame.
       if (++turn % 8 === this.frame % 8) { const g = this.g; q.cross = q.r.kind === 'street' && d > 12 && W.index.near(g.x, g.z).edge < 0.7; }
     }
     this.warm = true;
-    for (const m of this.meshes) m.instanceMatrix.needsUpdate = true;
+    for (const m of this.meshes) m.flush();
   }
 
   // --- processions --------------------------------------------------------------------------------------------------
@@ -329,10 +351,9 @@ export class CityLife {
       const by = new Map(), p = { kind, on: false, wait: 0, members: [], meshes: [] };
       for (const [look, i, back, over, dance] of list) { const k = look + i; if (!by.has(k)) by.set(k, []); by.get(k).push({ back, over, dance, look, i }); }
       for (const l of by.values()) {
-        const { look, i } = l[0], m = this._moving(look === 'horse' ? weddingHorse() : look === 'palkhi' ? palkhi() : person(look, i), l.length);
-        m.visible = false;
+        const { look, i } = l[0], m = this._moving(look, i, l.length);
         p.meshes.push(m);
-        l.forEach((q, k) => p.members.push({ ...q, m, k, v: 1, away: 0, jump: 0, t: k * 1.7 + q.back }));
+        l.forEach((q, k) => p.members.push({ ...q, m, k, keeps: true, v: 1, away: 0, jump: 0, t: k * 1.7 + q.back }));
       }
       return p;
     });
@@ -354,20 +375,19 @@ export class CityLife {
       for (let k = i - 4; k < i + 9; k++) if (r.onBridge[q.wrapI(k)]) return;
       Object.assign(p, { on: true, r, s: i * q.ds, dir: 1, side: R() < 0.5 ? 1 : -1, s1: q.length - 8 });
     }
-    for (const m of p.meshes) m.visible = true;
     for (const q of p.members) q.away = q.jump = q.wait = 0;
   }
   _paradeStep(dt, car, guide) {
     let loud = null, best = 1e9;
     for (const p of this.parades) {
-      if (!p.on) { if ((p.wait -= dt) < 0) { p.wait = 1.5; this._march(p, car, guide); } if (!p.on) continue; }
+      if (!p.on) { if ((p.wait -= dt) < 0) { p.wait = 1.5; this._march(p, car, guide); } if (!p.on) { for (const m of p.meshes) m.flush(); continue; } }
       p.s = Math.min(p.s1, p.s + dt * 0.75);
       const c = p.r.path.at(p.s, {}), d = Math.hypot(c.x - car.x, c.z - car.z);
       p.x = c.x; p.z = c.z;
-      if (d > (p.kind === 'palkhi' ? 360 : 280) || (p.s >= p.s1 && d > 90)) { p.on = false; p.wait = 3; for (const m of p.meshes) m.visible = false; continue; }
+      if (d > (p.kind === 'palkhi' ? 360 : 280) || (p.s >= p.s1 && d > 90)) { p.on = false; p.wait = 3; continue; }
       const hw = p.r.path.hw + (p.r.kind === 'street' ? 0.7 : 1.2);
       for (const q of p.members) { q.t += dt * 0.2; q.r = p.r; q.side = p.side; q.dir = p.dir; q.s = Math.max(1, p.s - q.back); q.lat = hw + q.over; q.v = p.s < p.s1 ? 1 : 0; this._pose(q, dt, car, true); }
-      for (const m of p.meshes) m.instanceMatrix.needsUpdate = true;
+      for (const m of p.meshes) m.flush();
       if (d < best) { best = d; loud = p; }
     }
     // The band plays in sixteenths.
@@ -378,13 +398,13 @@ export class CityLife {
   _side(p, car) { const dx = p.x - car.x, dz = p.z - car.z; return clamp(-(dx * Math.cos(car.h) - dz * Math.sin(car.h)) / 40, -0.8, 0.8); }
 
   // --- animals and the sky ---------------------------------------------------------------------------------------------
-  _dogs() { this.dogs = [0, 1, 2].map((i) => ({ m: this._moving(dog(i), 1), k: 0, on: false, run: 0, bark: 0, t: i })); }
+  _dogs() { this.dogs = [0, 1, 2].map((i) => ({ m: new Troop(this.scene, (q) => dog(i, q), folkMat(), 1, NEAR.folk), on: false, run: 0, bark: 0, t: i })); }
   _dogStep(dt, car) {
     const o = this.o;
     for (const q of this.dogs) {
-      if (!q.on) { this._spawn(q, car.x, car.z, false); if (!q.on) { this._hide(q); q.m.instanceMatrix.needsUpdate = true; continue; } q.lat = q.r.path.hw + 0.9; q.run = 0; q.tired = 0; }
+      if (!q.on) { this._spawn(q, car.x, car.z, false); if (!q.on) { q.m.flush(); continue; } q.lat = q.r.path.hw + 0.9; q.run = 0; q.tired = 0; }
       const g = q.r.path.point(q.s, q.side * q.lat, {}), dx = g.x - car.x, dz = g.z - car.z, d = Math.hypot(dx, dz);
-      if (d > 160) { q.on = false; continue; }
+      if (d > 160) { q.on = false; q.m.flush(); continue; }
       q.t += dt; q.tired -= dt;
       // Something fast went by: after it!
       if (d < 13 && car.speed > 5 && q.tired < 0 && q.run <= 0) { q.run = 4.2; q.tired = 14; q.dir = car.vx * g.tx + car.vz * g.tz > 0 ? 1 : -1; }
@@ -396,8 +416,8 @@ export class CityLife {
       q.s = clamp(q.s + q.dir * q.v * dt, 4, q.r.path.length - 4);
       const y = this.world.height(g.x, g.z), go = q.v > 0.4;
       o.position.set(g.x, y + (go ? Math.abs(Math.sin(q.t * 13)) * 0.16 : 0), g.z);
-      o.rotation.set(go ? Math.sin(q.t * 13) * 0.16 : 0, go ? g.h + (q.dir < 0 ? Math.PI : 0) : g.h + q.side * 1.2, 0);
-      o.scale.setScalar(1); o.updateMatrix(); q.m.setMatrixAt(0, o.matrix); q.m.instanceMatrix.needsUpdate = true;
+      o.rotation.set(go ? Math.sin(q.t * 13) * 0.1 : 0, go ? g.h + (q.dir < 0 ? Math.PI : 0) : g.h + q.side * 1.2, 0);
+      o.scale.setScalar(1); o.updateMatrix(); q.m.add(o.matrix, d, q.t * 26, go ? 1 : 0); q.m.flush();
     }
   }
 
@@ -407,7 +427,7 @@ export class CityLife {
     b.blob(0, 0.1, 0, 0.055, 0.06, 0.12, '#8f9aa6', { jag: 0, detail: 0 }).blob(0, 0.18, 0.1, 0.035, 0.04, 0.04, '#5c6b7a', { jag: 0, detail: 0 });
     for (const s of [-1, 1]) b.tri([0, 0.13, 0.07], [0, 0.13, -0.09], [s * 0.26, 0.17, -0.05], '#aab4be').tri([s * 0.26, 0.17, -0.05], [0, 0.13, -0.09], [0, 0.13, 0.07], '#aab4be');
     const s = STOP.station, c = Math.sin(s.h), k = Math.cos(s.h);
-    this.flocks = [this.square, { x: s.wx - c * 13 + (s.wx - s.x) * 0.4, z: s.wz - k * 13 + (s.wz - s.z) * 0.4 }].map((p) => ({ ...p, up: 0, m: this._moving(b.geometry(), 30), birds: Array.from({ length: 30 }, () => ({ a: this.R.range(0, 6.28), r: this.R.range(0.4, 4.2), h: this.R.range(4, 11), w: this.R.range(0.8, 1.3), t: this.R.range(0, 6) })) }));
+    this.flocks = [this.square, { x: s.wx - c * 13 + (s.wx - s.x) * 0.4, z: s.wz - k * 13 + (s.wz - s.z) * 0.4 }].map((p) => ({ ...p, up: 0, m: this._flock(b.geometry(), 30), birds: Array.from({ length: 30 }, () => ({ a: this.R.range(0, 6.28), r: this.R.range(0.4, 4.2), h: this.R.range(4, 11), w: this.R.range(0.8, 1.3), t: this.R.range(0, 6) })) }));
     for (const f of this.flocks) f.m.castShadow = false;
   }
   _flockStep(dt, car) {
@@ -480,6 +500,7 @@ export class CityLife {
   update(dt, car, { guide = null, traffic = null } = {}) {
     this.frame = (this.frame || 0) + 1;
     if (this.frame % 20 === 1) { this._show(car); this._near(car); }
+    this._still(car);
     this._people(dt, car);
     this._paradeStep(dt, car, guide);
     this._dogStep(dt, car); this._flockStep(dt, car); this._kiteStep(dt);
