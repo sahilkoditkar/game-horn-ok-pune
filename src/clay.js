@@ -65,6 +65,9 @@ export class Clay {
     return B.n - 1;
   }
 
+  /** One corner of a skin that is made elsewhere. */
+  dot(p, n, c) { return this._put(this.solid, p, n, c, spot.u, spot.v); }
+
   /**
    * A curved sheet: at(u, v) gives points, u and v from 0 to 1.
    * loop joins the v edges. Closed shapes turn their outside outwards by themselves; for open ones pass `out`, a direction it should face.
@@ -361,7 +364,7 @@ export class Clay {
 
 const lerp = (a, b, t) => a + (b - a) * t, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 /** A smooth curve through rows of numbers. */
-function curve(p, i, t) {
+export function curve(p, i, t) {
   const a = p[Math.max(0, i - 1)], b = p[i], c = p[i + 1], d = p[Math.min(p.length - 1, i + 2)], t2 = t * t, t3 = t2 * t;
   return b.map((v, k) => { const A = a[k] ?? v, C = c[k] ?? v, D = d[k] ?? C; return 0.5 * (2 * v + (C - A) * t + (2 * A - 5 * v + 4 * C - D) * t2 + (3 * v - A - 3 * C + D) * t3); });
 }
@@ -375,9 +378,10 @@ if (aSpin.z != 0.0) {
   vec2 d = POS.yz - aSpin.xy;
   POS.yz = aSpin.xy + vec2(c * d.x - s * d.y, s * d.x + c * d.y);
 }`;
-/** Walking: aStep is (phase, amount) for each person. */
+/** Walking: aStep is (phase, amount) for each person. Tails (pivot -2) wag even when standing. */
 const STEP = `
-if (aLimb.y < 0.0) { POS.z += sin(aStep.x + aLimb.w) * aLimb.x * aStep.y; }
+if (aLimb.y < -1.5) { POS.x += sin(aStep.x * 0.5) * aLimb.x; }
+else if (aLimb.y < 0.0) { POS.z += sin(aStep.x + aLimb.w) * aLimb.x * aStep.y; }
 else if (aLimb.x != 0.0 && aStep.y != 0.0) {
   float side = sign(aLimb.x);
   if (aLimb.z > 0.0 && POS.y < aLimb.z) {

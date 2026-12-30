@@ -1,6 +1,7 @@
 // Animals. All face +z and stand on y = 0. Their legs are marked as limbs, so they walk and run in the shader.
 import { Clay } from './clay.js';
 import { tone } from './body.js';
+import { Sculpt } from './sculpt.js';
 
 const flip = [[1, 1], [-1, 1], [1, -1], [-1, -1]]; // left or right, front or back
 /** A leg from hip to hoof: rows of [y, forward, thickness]. */
@@ -68,21 +69,75 @@ export function goat(i = 0, q = 1) {
   return c.geometry();
 }
 
-/** A street dog: lean, sharp ears, tail curled over the back. */
+/** A street dog: deep chest, sharp ears, tail curled over the back. One of them has an ear that will not stand up. */
+const DOG = new Sculpt([
+  { k: 0.05, wide: 0.8, pts: [[0, 0.505, -0.29, 0.07], [0, 0.515, -0.17, 0.078], [0, 0.487, -0.02, 0.106], [0, 0.462, 0.11, 0.126], [0, 0.49, 0.2, 0.1]] },
+  { k: 0.07, wide: 0.86, pts: [[0, 0.52, 0.16, 0.092], [0, 0.61, 0.25, 0.074], [0, 0.69, 0.315, 0.064]] },
+  { k: 0.035, pts: [[0, 0.728, 0.345, 0.07], [0, 0.73, 0.385, 0.062]] },
+  { k: 0.03, pts: [[0.03, 0.7, 0.36, 0.042], [0.026, 0.694, 0.4, 0.034]] },
+  { k: 0.034, wide: 0.92, pts: [[0, 0.706, 0.42, 0.041], [0, 0.699, 0.475, 0.035], [0, 0.696, 0.528, 0.0305]] },
+  { k: 0.016, wide: 1.15, pts: [[0, 0.672, 0.39, 0.03], [0, 0.644, 0.45, 0.018], [0, 0.63, 0.5, 0.0145]] },
+  { k: 0.045, limb: [0.8, 0.48, 0.14, 0.13], pts: [[0.055, 0.5, 0.15, 0.068], [0.075, 0.41, 0.13, 0.05], [0.082, 0.335, 0.105, 0.036], [0.078, 0.22, 0.118, 0.025], [0.076, 0.135, 0.122, 0.0235], [0.076, 0.07, 0.13, 0.0205], [0.076, 0.03, 0.15, 0.026], [0.076, 0.026, 0.17, 0.022]] },
+  { k: 0.045, limb: [-0.8, 0.48, 0, -0.24], pts: [[0.05, 0.5, -0.25, 0.08], [0.074, 0.42, -0.225, 0.068], [0.084, 0.335, -0.195, 0.045], [0.08, 0.255, -0.262, 0.029], [0.077, 0.19, -0.32, 0.0245], [0.076, 0.1, -0.312, 0.0205], [0.076, 0.048, -0.303, 0.021], [0.076, 0.03, -0.285, 0.026], [0.076, 0.026, -0.264, 0.022]] },
+  { k: 0.03, limb: [(x, y) => Math.max(0, y - 0.55) * 0.4, -2], pts: [[0, 0.535, -0.335, 0.03], [0, 0.6, -0.41, 0.033], [0, 0.69, -0.44, 0.037], [0, 0.765, -0.395, 0.036], [0, 0.775, -0.32, 0.027], [0, 0.735, -0.28, 0.01]] },
+]);
+/** Soft blotches, the same every time. */
+const blot = (x, y, z) => Math.sin(x * 23 + z * 11 + 1.3) * Math.sin(y * 19 - z * 7) + 0.5 * Math.sin(z * 31 + y * 13 + x * 17);
+const DOGS = [
+  { coat: '#b9793a', pale: '#f3e8d2', dark: '#8a5226', eye: '#8a4f1c' },
+  { coat: '#2e2622', pale: '#bd7f42', dark: '#1d1816', eye: '#9a5a1e' },
+  { coat: '#efe6d6', pale: '#fbf7ee', dark: '#a3622c', eye: '#7a4416' },
+];
+function dogCoat(i) {
+  const D = DOGS[i], C = [tone(D.coat, 1), tone(D.pale, 1), tone(D.dark, 1)], mix = (a, b, t) => a.map((v, k) => v + (b[k] - v) * t), step = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+  return (p, n) => {
+    const [x, y, z] = p, w = blot(x, y, z) * 0.014, ax = Math.abs(x), head = z > 0.3 && y > 0.6, tail = z < -0.22 && y > (z < -0.35 ? 0.54 : 0.6);
+    let c = C[0];
+    if (i === 2) { // White, with brown patches: over one eye, on the back, at the root of the tail.
+      const spot = (X, Y, Z, r) => step(r + 0.012, r - 0.012, Math.hypot(x - X, (y - Y) * 0.9, z - Z) + w * 1.6);
+      c = mix(c, C[2], Math.max(spot(0.06, 0.75, 0.37, 0.07), spot(-0.07, 0.8, 0.31, 0.045), spot(0.06, 0.57, -0.04, 0.12), spot(-0.09, 0.52, -0.24, 0.1), tail ? step(0.71, 0.68, y + w) : 0));
+    } else {
+      // Darker along the back, pale underneath, on the throat, the socks and the tip of the tail.
+      c = mix(c, C[2], step(0.52, 0.6, y + w) * step(0.1, 0.8, n[1]) * (head ? 0.4 : 0.85));
+      const chest = z > 0.05 && y < 0.7 ? step(-0.1, 0.45, n[2] - (head ? n[1] : 0)) * step(0.075, 0.04, ax + w) : 0, belly = step(-0.35, -0.75, n[1]) * (y > 0.33 ? 1 : 0), sock = step(i ? 0.24 : 0.12, i ? 0.17 : 0.08, y + w);
+      c = mix(c, C[1], Math.max(chest, belly, sock, tail && y > 0.7 ? step(-0.36, -0.32, z + w * 0.5) : 0));
+    }
+    if (head) {
+      const side = step(0.415, 0.445, z + w - (y - 0.7) * 0.5);
+      if (i === 0) c = mix(c, C[1], Math.max(side * step(0.735, 0.715, y), step(-0.2, -0.6, n[1])));
+      if (i === 1) c = mix(c, C[1], Math.max(side * step(0.012, 0.022, ax), step(0.7, 0.68, y), step(0.014, 0.009, Math.hypot(ax - 0.03, y - 0.775, z - 0.405)))); // Two tan spots for eyebrows.
+    }
+    return c.map((v) => Math.min(1, v * (1 + 2.6 * w)));
+  };
+}
 export function dog(i = 0, q = 1) {
-  const c = new Clay(q), C = ['#c08a4e', '#3b2f28', '#e9dcc4'][i % 3], D = ['#f3e6cc', '#c28d55', '#b9824a'][i % 3];
-  c.as('cloth').tube([[0, 0.48, -0.32, 0.055, 0.065], [0, 0.47, -0.24, 0.088, 0.1], [0, 0.46, -0.06, 0.092, 0.1], [0, 0.44, 0.12, 0.112, 0.14], [0, 0.48, 0.24, 0.092, 0.122], [0, 0.57, 0.33, 0.066, 0.08], [0, 0.66, 0.38, 0.06, 0.068]], (u, v) => (i % 3 === 2 && u > 0.3 && u < 0.55 && v < 0.45 ? D : v > 0.58 && v < 0.92 ? D : C), { seg: 44, sub: 9 });
-  c.tube([[0, 0.695, 0.34, 0.058, 0.06], [0, 0.71, 0.41, 0.074, 0.074], [0, 0.692, 0.475, 0.056, 0.058], [0, 0.668, 0.54, 0.034, 0.037], [0, 0.66, 0.6, 0.026, 0.026]], (u) => (u > 0.55 ? D : C), { seg: 20, sub: 5 });
-  // Mouth open: tongue out, teeth showing.
-  c.tube([[0, 0.638, 0.47, 0.034, 0.016], [0, 0.614, 0.535, 0.025, 0.012], [0, 0.602, 0.58, 0.018, 0.009]], D, { seg: 14, sub: 4 });
-  if (c.mid) c.as('plastic').tube([[0, 0.632, 0.5, 0.018, 0.005], [0.004, 0.622, 0.57, 0.018, 0.005], [0.01, 0.582, 0.61, 0.016, 0.004]], '#e8697d', { seg: 10, sub: 4 });
-  if (c.hi) for (const s of [-1, 1]) c.tube([[s * 0.014, 0.646, 0.592, 0.004], [s * 0.014, 0.626, 0.594, 0.001]], '#fffdf4', { seg: 6, sub: 1 });
-  c.as('dark').ball(0, 0.674, 0.624, 0.017, 0.013, 0.012, '#17110f', { seg: 10 });
-  if (c.mid) eye(c, 0.047, 0.722, 0.455, 0.0125, '#2a160a');
-  for (const s of [-1, 1]) ear(c, s, [0.045, 0.75, 0.385], [0.03, 0.105, -0.012], 0.04, C, '#c98f7f', 0.4);
-  flip.forEach(([s, f]) => leg(c, s, f, 0.068, f > 0 ? 0.17 : -0.22, f > 0 ? [[0.42, 0, 0.056], [0.3, -0.012, 0.034], [0.2, 0.0, 0.023], [0.1, 0, 0.018], [0.025, 0.004, 0.019]] : [[0.45, 0.015, 0.075], [0.32, 0.03, 0.046], [0.21, -0.045, 0.022], [0.1, -0.018, 0.018], [0.025, -0.005, 0.019]], C, { paw: true, hoofR: 0.027, amp: 0.85 }));
-  c.as('cloth').tube([[0, 0.52, -0.33, 0.024], [0, 0.62, -0.43, 0.024], [0, 0.735, -0.41, 0.026], [0.012, 0.755, -0.31, 0.022], [0.02, 0.7, -0.275, 0.007]], (u) => (u > 0.72 ? D : C), { seg: 12, sub: 5 });
-  if (i % 3 === 1) c.as('cloth').ring(0, 0.6, 0.35, 0.078, 0.009, '#e03131', { axis: 'z', seg: 18, tube: 6 });
+  i %= 3; const c = new Clay(q), D = DOGS[i], paint = dogCoat(i), col = i === 2 ? D.coat : D.dark; c.as('cloth');
+  if (!c.mid) DOG.rough(c, paint); else DOG.into(c, c.hi ? 0.012 : 0.021, paint);
+  // Ears: thick at the root, cupped towards the front.
+  for (const s of [-1, 1]) {
+    const flop = i === 1 && s < 0, tint = i === 2 && s > 0 ? D.dark : col, R = flop ? [[0.043, 0.765, 0.342, 0.036, 0.016], [0.056, 0.81, 0.34, 0.034, 0.012], [0.068, 0.84, 0.352, 0.028, 0.009], [0.077, 0.835, 0.382, 0.02, 0.007], [0.08, 0.812, 0.4, 0.006, 0.004]] : [[0.043, 0.765, 0.342, 0.037, 0.017], [0.053, 0.81, 0.34, 0.035, 0.012], [0.063, 0.85, 0.341, 0.024, 0.008], [0.071, 0.887, 0.346, 0.005, 0.004]];
+    c.as('cloth').tube(R.map(([x, y, z, a, b]) => [s * x, y, z, a, b]), tint, { seg: 16, sub: 6, ref: [0, 0, -1] });
+    if (c.mid && !flop) c.as('skin').tube(R.map(([x, y, z, a, b], k) => [s * (x + 0.001), y + (k ? -0.006 : 0.012), z + b * 0.55, a * 0.66, b * 0.62]), '#c08474', { seg: 12, sub: 5, ref: [0, 0, -1] });
+  }
+  // Nose, eyes with dark rims, tongue out.
+  c.as('dark').ball(0, 0.712, 0.556, 0.0185, 0.0145, 0.014, '#17110f', { seg: 16 });
+  if (!c.mid) return c.geometry();
+  if (c.hi) for (const s of [-1, 1]) c.ball(s * 0.0085, 0.71, 0.568, 0.0045, 0.0035, 0.003, '#000000', { seg: 8 });
+  const e = DOG.on([0.04, 0.742, 0.435]), [ex, ey, ez] = e.p, n = e.n;
+  for (const s of [-1, 1]) {
+    c.as('dark').ball(s * (ex - n[0] * 0.006), ey - n[1] * 0.006, ez - n[2] * 0.006, 0.0155, 0.0132, 0.0155, '#130d0b', { seg: 16 });
+    c.ball(s * (ex - n[0] * 0.0018), ey - n[1] * 0.0018, ez - n[2] * 0.0018, 0.0122, 0.011, 0.0122, (X, Y, Z) => tone(X * s * n[0] + Y * n[1] + Z * n[2] > 0.83 ? '#0a0605' : D.eye, 1), { seg: 22 });
+    if (c.hi) c.as('lamp').ball(s * (ex + n[0] * 0.006), ey + 0.0045, ez + n[2] * 0.0075, 0.0022, 0.0022, 0.0022, '#ffffff', { seg: 6 });
+  }
+  c.as('skin').tube([[0, 0.668, 0.43, 0.018, 0.008], [0, 0.655, 0.47, 0.016, 0.005], [0.002, 0.648, 0.51, 0.0165, 0.0045], [0.006, 0.622, 0.535, 0.017, 0.004], [0.008, 0.592, 0.538, 0.013, 0.0035]], '#e2707f', { seg: 12, sub: 5 });
+  // Dark lips, from the nose back to the corner of the mouth.
+  for (const s of [-1, 1]) c.as('skin').tube([0.545, 0.52, 0.49, 0.46, 0.43, 0.408].map((z, k) => [...DOG.on([s * (0.024 + k * 0.004), [0.68, 0.674, 0.673, 0.676, 0.684, 0.693][k], z]).p, k === 5 ? 0.001 : 0.0034]), '#241a17', { seg: 7, sub: 3 });
+  if (c.hi) {
+    for (const s of [-1, 1]) c.as('plastic').tube([[s * 0.017, 0.672, 0.528, 0.0038], [s * 0.017, 0.655, 0.53, 0.0008]], '#fffdf4', { seg: 7, sub: 2 });
+    // Four toes and claws on every paw.
+    for (const [s, f] of flip) { const [amp, piv, knee, pz] = DOG.parts[f > 0 ? 6 : 7].limb, z = f > 0 ? 0.178 : -0.256; c.swing(s * amp, piv, knee, pz, () => { for (let k = 0; k < 4; k++) { const o = (k - 1.5) * 0.0125, x = s * 0.076 + o, Z = z - Math.abs(k - 1.5) * 0.006; c.as('cloth').ball(x, 0.017, Z, 0.0078, 0.0145, 0.018, (X, Y, Q) => paint([x, 0.02, Z], [X, Math.max(0, Y), Q]), { seg: 10 }); c.as('plastic').tube([[x, 0.014, Z + 0.014, 0.0032], [x, 0.007, Z + 0.026, 0.0012]], '#2a211d', { seg: 6, sub: 2 }); } }); }
+  }
+  if (i === 1) { c.as('cloth').tube(Array.from({ length: 13 }, (_, k) => { const a = (k / 12) * 6.28319, p = DOG.on([Math.sin(a) * 0.12, 0.625 + Math.cos(a) * 0.075, 0.262 - Math.cos(a) * 0.075]).p; return [...p, 0.006, 0.01]; }), '#d6331f', { seg: 8, sub: 4, cap: false }); }
   return c.geometry();
 }
 

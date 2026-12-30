@@ -59,6 +59,6 @@ The island is Pune district at 1:32. Its coast is the district's border, the riv
 | `car.js`, `crash.js`, `traffic.js`, `nav.js` | Driving model, collisions, traffic, GPS |
 | `worlddef.js`, `pune.js`, `world.js`, `towns.js` | The island: layout, map data, scene, places out of town |
 | `citylife.js`, `figures.js`, `beasts.js`, `loads.js`, `vehicles.js` | Street life; people; animals; cargo; everything with wheels |
-| `clay.js`, `body.js`, `decals.js`, `troop.js` | The modelling tools: smooth shapes at three levels of detail, bodies and faces, lettering, and drawing crowds of them |
+| `clay.js`, `sculpt.js`, `body.js`, `decals.js`, `troop.js` | The modelling tools: smooth shapes at three levels of detail, one skin over a set of bones, bodies and faces, lettering, and drawing crowds of them |
 | `data.js`, `save.js` | The two vehicles and the regions; what is kept between visits |
 | `input.js`, `touch.js`, `audio.js`, `carmodel.js`, `fx.js` | Controls, sound, car models, effects |
