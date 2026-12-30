@@ -1,8 +1,8 @@
 {
-  "name": "turbo-tour",
+  "name": "horn-ok-pune",
   "version": "1.0.0",
   "private": true,
-  "description": "3D arcade racing game that runs entirely in the browser",
+  "description": "Taxi and truck driving game set in Pune that runs entirely in the browser",
   "type": "module",
   "scripts": {
     "start": "python3 -m http.server 8000",

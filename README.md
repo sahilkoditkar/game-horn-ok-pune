@@ -1,29 +1,30 @@
-# Turbo Tour
+# Horn OK Pune
 
-A 3D arcade racing game that runs entirely in the browser. Plain JavaScript modules and a vendored copy of Three.js: no build step, no server code. Every model, texture and sound is generated in code, and progress is kept in `localStorage`.
+Drive for hire around a little Pune, in your browser. Take a yellow taxi and move people, or a painted truck and move cargo. No races, no rivals: every job is about how you drive. Plain JavaScript modules and a vendored copy of Three.js: no build step, no server code. Every model, texture and sound is generated in code, and progress is kept in `localStorage`.
 
 **Play it:** https://sahilkoditkar.github.io/game-turbo-tour-2/
 
 ## Ways to play
 
-- **Play**: an open-world career on an island 6 km across, shaped like Pune district. 20 race events, 4 championships, 21 speed, drift and average-speed challenges, 40 boards to smash, tarmac, dirt, snow, sand and cobbled roads, garages, 12 cars and upgrades.
-- **Quick Race**: any of the 20 tracks, with the laps, field and difficulty you choose.
-- **Split Screen**: two players on one keyboard (WASD and arrows) or with gamepads.
-- **Time Trial**: race the ghost of your own best lap.
+- **People OK**: the yellow taxi. A late student wants speed, Aaji wants a smooth ride, and Mr. Kulkarni is on a call and wants both. The shift ends with a trip that carries Mr. Kulkarni and a pot of kadhi together.
+- **Cargo OK**: the truck. Misal slops over in hard corners, the Ganpati idol hates bumps, and the firecrackers go off if you jolt them.
+
+The game this grew out of, a racing career called Turbo Tour, is still here: open `index.html?classic`. It keeps its own save.
 
 ## Controls
 
 | | Keyboard | Gamepad |
 |---|---|---|
 | Drive | WASD or arrows | Left stick, RT, LT |
+| Horn | H | Left stick press |
+| Another customer | Enter | X |
 | Handbrake | Space | A |
-| Enter an event or garage | Enter | X |
 | Camera, look back | C, B | Y, LB |
 | Map | M | Back |
-| Reset the car | R | |
+| Back on the road | R | B |
 | Pause | Esc | Start |
 
-On a phone, hold it sideways and pick one of four layouts in Settings: slide to steer, steering wheel, tilt, or two-thumb buttons.
+On a phone, hold it sideways and pick one of four layouts in Settings: slide to steer, steering wheel, tilt, or two-thumb buttons. The car goes by itself and slows down for the next stop.
 
 ## Running it yourself
 
@@ -36,6 +37,8 @@ python3 -m http.server 8000
 Then open http://localhost:8000. Run the tests with `npm test` (Node 20 or newer, nothing to install).
 
 ## The map
+
+Stops such as Aundh, Swargate and Hadapsar stand where the real places are.
 
 The island is Pune district at 1:32. Its coast is the district's border, the rivers and dam lakes are the real ones (made wider, so you can see them), the highways follow the real main roads, and the city fills the real municipal outline, with the Mula and Mutha meeting in the middle. Side streets, buildings and hills are made up.
 
@@ -51,7 +54,9 @@ The island is Pune district at 1:32. Its coast is the district's border, the riv
 |---|---|
 | `main.js`, `ui.js`, `hud.js`, `map.js` | App shell, menus, driving display, map screen |
 | `car.js`, `crash.js`, `ai.js`, `traffic.js` | Driving model, collisions, opponents, traffic |
-| `worlddef.js`, `pune.js`, `world.js`, `openworld.js` | The island: layout, map data, scene, career play |
+| `jobs.js`, `hire.js` | Horn OK Pune: passengers, loads and scoring; the shift itself |
+| `vehicles.js`, `citylife.js` | Taxi, truck, rickshaws and scooters; people, stalls, bunting and Shaniwar Wada |
+| `worlddef.js`, `pune.js`, `world.js`, `openworld.js` | The island: layout, map data, scene, and the racing career |
 | `trackdefs.js`, `trackscene.js`, `race.js`, `racesim.js` | Race tracks and races |
 | `data.js`, `save.js` | Cars, prices, events, progression |
 | `input.js`, `touch.js`, `audio.js`, `carmodel.js`, `fx.js` | Controls, sound, car models, effects |

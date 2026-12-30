@@ -43,8 +43,10 @@ export class MapScreen {
     app.ui.root.append(el);
     this.c = el.querySelector('canvas'); this.g = this.c.getContext('2d');
     this.card = el.querySelector('.map-card');
+    this.places = world.places || W.places;
+    if (world.places) el.querySelector('.map-top p').innerHTML = world.mapStats;
     groundImage(world.world);
-    this.scale = Math.min(innerWidth, innerHeight * 1.5) / 3200;
+    this.scale = Math.min(innerWidth, innerHeight * 1.5) / (world.places ? 1100 : 3200);
     this.x = world.car.x; this.z = world.car.z;
     this.sel = null;
     this.keys = app.input.keys;
@@ -98,7 +100,7 @@ export class MapScreen {
   _tap(px, py) {
     const x = this.x + (px - this.w / 2) / this.scale, z = this.z + (py - this.h / 2) / this.scale;
     let b = null, bd = 30 / this.scale;
-    for (const p of W.places) { const d = Math.hypot(p.x - x, p.z - z); if (d < bd) { bd = d; b = p; } }
+    for (const p of this.places) { const d = Math.hypot(p.x - x, p.z - z); if (d < bd) { bd = d; b = p; } }
     if (b) return this.select(b);
     const r = this.m._nearestRoad(x, z), q = r && r.road.path.at(r.s, {});
     if (q && Math.hypot(q.x - x, q.z - z) * this.scale < 34) this.select({ x: q.x, z: q.z, name: r.road.name, pin: true });
@@ -114,15 +116,15 @@ export class MapScreen {
     if (!p) return;
     this.app.audio.ui('move');
     let sub = 'Pin on the road', info = '';
-    if (!p.pin) {
+    if (p.label) { sub = p.sub; info = p.info ? `“${p.info}”` : ''; } else if (!p.pin) {
       sub = `${typeName(p)} · ${REGIONS[W.regionAt(p.x, p.z)].name}`;
       if (p.event) { const e = EVENT[p.event], t = TRACK[e.track], b = save.d.events[p.event]; info = `${t.stage ? `${(t.len / 1000).toFixed(1)} km` : `${e.laps} laps`}, ${e.field} cars, ${fmtInt(e.purse)} cr${b ? `. Best finish ${ordinal(b)}` : ''}`; } else if (p.champ) { const l = save.champLock(p.champ), ch = CHAMPS.find((q) => q.id === p.champ); info = l ? l.join('. ') : `${ch.races.length} races, ${fmtInt(ch.bonus)} cr bonus`; } else if (p.targets) info = `${starRow(save.d.stars[p.id] || 0)} ${p.targets.map((t) => (p.unit === 'points' ? fmtInt(t) : showKmh(t))).join(' / ')}`;
     }
-    const known = !p.pin && save.isDiscovered(p.id), on = this.m.goal === p;
-    c.innerHTML = `<h3>${p.name}</h3><p>${sub}</p>${info ? `<p class="dim">${info}</p>` : ''}<div class="row">${on ? '<button class="btn" data-a="clear">Clear route</button>' : '<button class="btn hot" data-a="route">Set route</button>'}${p.pin ? '' : `<button class="btn" data-a="travel" ${known ? '' : 'disabled'}>${known ? 'Fast travel' : 'Drive there first'}</button>`}</div>`;
+    const known = !p.pin && save.isDiscovered(p.id), on = this.m.goal === p || (p.live && this.m.goal === p.live);
+    c.innerHTML = `<h3>${p.name}</h3><p>${sub}</p>${info ? `<p class="dim">${info}</p>` : ''}<div class="row">${on && p.label ? '<p class="dim">The arrows are taking you here.</p>' : on ? '<button class="btn" data-a="clear">Clear route</button>' : '<button class="btn hot" data-a="route">Set route</button>'}${p.pin || p.label ? '' : `<button class="btn" data-a="travel" ${known ? '' : 'disabled'}>${known ? 'Fast travel' : 'Drive there first'}</button>`}</div>`;
   }
   route() { if (this.sel && this.m.setRoute(this.sel)) { this.app.audio.ui('ok'); this.app.closeMap(); } else this.app.audio.ui('no'); }
-  travel() { if (this.sel && !this.sel.pin && save.isDiscovered(this.sel.id)) { this.app.audio.ui('ok'); const p = this.sel; this.app.closeMap(); this.m.fastTravel(p); } }
+  travel() { if (this.sel && !this.sel.pin && !this.sel.label && save.isDiscovered(this.sel.id)) { this.app.audio.ui('ok'); const p = this.sel; this.app.closeMap(); this.m.fastTravel(p); } }
 
   /** Keyboard and gamepad: move the map and pick whatever is nearest the middle. */
   nav(name) {
@@ -130,7 +132,7 @@ export class MapScreen {
     if (D) {
       this.x += D[0]; this.z += D[1]; this._clamp();
       let b = null, bd = 70 / this.scale;
-      for (const p of W.places) { const d = Math.hypot(p.x - this.x, p.z - this.z); if (d < bd) { bd = d; b = p; } }
+      for (const p of this.places) { const d = Math.hypot(p.x - this.x, p.z - this.z); if (d < bd) { bd = d; b = p; } }
       if (b !== this.sel) this.select(b);
       this.cross = true;
     } else if (name === 'nav-ok' || name === 'enter') this.route();
@@ -170,11 +172,12 @@ export class MapScreen {
       }
     }
     const r = clamp(9 + s * 16, 9, 17);
-    for (const p of W.places) {
-      const x = X(p.x), y = Z(p.z), known = save.isDiscovered(p.id), big = p === this.sel ? 1.45 : 1;
+    for (const p of this.places) {
+      const x = X(p.x), y = Z(p.z), known = p.label || save.isDiscovered(p.id), big = p === this.sel ? 1.45 : 1;
       if (x < -30 || y < -30 || x > this.w + 30 || y > this.h + 30) continue;
       g.beginPath(); g.arc(x, y, r * big + 2, 0, 7); g.fillStyle = p === this.sel ? '#fff4e0' : '#17191f'; g.fill();
-      drawIcon(g, p.type, x, y, r * big, known ? MARK[p.type] : '#98a2a8');
+      drawIcon(g, p.type, x, y, r * big, p.color || (known ? MARK[p.type] : '#98a2a8'));
+      if (p.label && s > 0.2) { g.font = `italic 800 ${p.live ? 19 : 15}px "Avenir Next Condensed", "Arial Narrow", sans-serif`; g.textAlign = 'center'; g.lineWidth = 4; g.strokeStyle = '#17191f'; g.strokeText(p.stop?.name || p.name, x, y + r * big + 17); g.fillStyle = p.live ? '#ffc83d' : '#fff4e0'; g.fillText(p.stop?.name || p.name, x, y + r * big + 17); }
       if (save.d.stars[p.id] === 3 || save.d.events[p.event] === 1 || save.d.champs[p.champ] === 1) { g.fillStyle = '#ffc83d'; g.strokeStyle = '#17191f'; g.lineWidth = 3; g.font = `900 ${r}px sans-serif`; g.textAlign = 'center'; g.strokeText('★', x + r * 0.9, y - r * 0.4); g.fillText('★', x + r * 0.9, y - r * 0.4); }
     }
     if (this.sel?.pin) { const x = X(this.sel.x), y = Z(this.sel.z); g.beginPath(); g.arc(x, y, 9, 0, 7); g.fillStyle = '#ff4b2b'; g.fill(); g.lineWidth = 3; g.strokeStyle = '#fff4e0'; g.stroke(); }

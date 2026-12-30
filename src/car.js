@@ -19,7 +19,7 @@ const tyre = (x) => { const a = Math.abs(x); return Math.sign(x) * (a < 1 ? a * 
 /** Small bumps, felt through the springs. */
 const bumps = (x, z) => Math.sin(x * 1.9 + z * 0.7) * 0.5 + Math.sin(z * 2.7 - x * 1.1) * 0.35 + Math.sin(x * 4.1 + z * 3.3) * 0.15;
 // How much each kind of car moves on its springs.
-const SOFT = { roadster: 1.15, hatch: 1.05, rally: 1.25, muscle: 1.45, coupe: 0.9, tuner: 0.75, gt: 0.9, super: 0.55, proto: 0.3, hyper: 0.5, f1: 0.22 };
+const SOFT = { roadster: 1.15, hatch: 1.05, rally: 1.25, muscle: 1.45, coupe: 0.9, tuner: 0.75, gt: 0.9, super: 0.55, proto: 0.3, hyper: 0.5, f1: 0.22, taxi: 1.4, truck: 1.35 };
 
 // grip: share of the tyre's grip, speed: share of top speed, loose: how readily the tail steps out,
 // rough: height of the bumps in metres

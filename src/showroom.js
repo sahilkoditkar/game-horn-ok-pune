@@ -52,6 +52,7 @@ export class Showroom {
       this.table.add(this.model.root);
       this.pop = 1;
     } else this.model.setColor(color);
+    this.big = CAR[id].body === 'truck' ? 1.5 : 1;
     this.id = id; this.color = color;
   }
 
@@ -62,7 +63,7 @@ export class Showroom {
     this.table.rotation.y = this.a;
     this.table.position.y = this.pop * 0.35;
     this.shift = damp(this.shift, this.shiftWant, 6, dt);
-    const e = this.engine, asp = e.w / e.h, d = Math.max(9, 15.6 / Math.min(asp, 1.75)) + this.pop * 1.5;
+    const e = this.engine, asp = e.w / e.h, d = Math.max(9, 15.6 / Math.min(asp, 1.75)) * (this.big || 1) + this.pop * 1.5;
     this.cam.position.set(0, 1.95, d);
     this.cam.lookAt(0, 0.72, 0);
     this.cam.aspect = asp;

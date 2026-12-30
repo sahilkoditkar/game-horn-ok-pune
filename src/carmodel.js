@@ -1,6 +1,7 @@
 // Car bodies built in code. Each body is a dense loft with real wheel openings; lamps, grilles,
 // shut lines and stripes are projected onto that surface so they follow its curves.
 import * as THREE from 'three';
+import { buildTruck, dressTaxi } from './vehicles.js';
 import { Builder, rgb } from './geo.js';
 import { blobShadow } from './textures.js';
 import { clamp, lerp, smoothstep } from './util.js';
@@ -14,6 +15,12 @@ import { clamp, lerp, smoothstep } from './util.js';
  * head/tail/grille  quads seen from the front or rear: [x0,y0, x1,y1, x2,y2, x3,y3], mirrored left/right
  */
 const SHAPES = {
+  taxi: {
+    st: [[-0.5, 0.78, 0.42, 0.8], [-0.488, 0.88, 0.32, 0.89], [-0.4, 0.94, 0.25, 0.94], [-0.2, 0.96, 0.21, 0.95], [0.06, 0.95, 0.2, 0.94], [0.26, 0.95, 0.21, 0.92], [0.4, 0.92, 0.23, 0.89], [0.478, 0.85, 0.28, 0.82], [0.5, 0.74, 0.35, 0.68]],
+    fen: [0.05, 0.03], flare: [0.03, 0.03], waist: 0.02, bow: [0.14, 0.1], crown: 0.045, crease: 1.0,
+    cab: [-0.37, -0.25, 0.04, 0.2, 1.49, 0.86, 0.68], sideGlass: [-0.29, 0.13], chrome: true, round: true, sill: 'dark', wheel: 'muscle',
+    grille: [[0, 0.52, 0.42, 0.52, 0.44, 0.74, 0, 0.76]], tail: [[0.6, 0.62, 0.78, 0.62, 0.78, 0.82, 0.6, 0.82]], exhaust: 'one',
+  },
   roadster: {
     st: [[-0.5, 0.5, 0.4, 0.56], [-0.485, 0.7, 0.32, 0.65], [-0.44, 0.84, 0.26, 0.73], [-0.3, 0.95, 0.2, 0.8], [-0.12, 0.93, 0.18, 0.79], [0.08, 0.92, 0.18, 0.79], [0.26, 0.95, 0.19, 0.78], [0.4, 0.9, 0.22, 0.72], [0.47, 0.76, 0.27, 0.63], [0.5, 0.54, 0.34, 0.52]],
     fen: [0.085, 0.08], flare: [0.02, 0.03], waist: 0.035, bow: [0.2, 0.18], crown: 0.05, crease: 0.35,
@@ -609,7 +616,8 @@ function carGeometry(car, lo) {
   if (geoCache.has(key)) return geoCache.get(key);
   LO = lo ? 1 : 0;
   Builder.maxBlob = lo ? 1 : 9;
-  const p = car.body === 'f1' ? buildF1(car) : buildBody(car);
+  const p = car.body === 'f1' ? buildF1(car) : car.body === 'truck' ? buildTruck(car) : buildBody(car);
+  if (car.body === 'taxi') dressTaxi(p, car);
   const tw = car.body === 'f1' ? [0.34, 0.4] : car.body === 'roadster' ? [0.185, 0.185] : car.price > 25000 ? [0.27, 0.32] : car.body === 'muscle' ? [0.24, 0.29] : [0.235, 0.245];
   const g = {
     wz: p.wz, r: p.r, tw: tw[1],
@@ -625,6 +633,8 @@ function carGeometry(car, lo) {
   // Brake calipers sit still while the wheels turn.
   p.wz.forEach((z, i) => { for (const s of [-1, 1]) p.trim.box(s * (g.track[i] + tw[i] * 0.12), p.r - 0.02, z + (i ? 1 : -1) * p.r * 0.46, 0.07, p.r * 0.5, p.r * 0.2, car.price > 14000 ? '#e23a26' : '#7f868b'); });
   g.trimG = p.trim.geometry();
+  g.decals = p.decals || [];
+  for (const d of g.decals) d.geo.userData.shared = true;
   for (const v of Object.values(g)) for (const x of Array.isArray(v) ? v : [v]) if (x?.isBufferGeometry) x.userData.shared = true;
   LO = 0;
   Builder.maxBlob = 9;
@@ -713,6 +723,7 @@ export class CarModel {
       add(g.tailG, this.tail);
       add(g.glassG, glassMat, true);
     }
+    for (const d of g.decals) add(d.geo, d.mat);
     this.wheels = [];
     g.wz.forEach((z, i) => {
       for (const s of [1, -1]) {

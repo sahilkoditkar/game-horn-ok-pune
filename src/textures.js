@@ -6,7 +6,7 @@ const cache = new Map();
 let anisotropy = 8;
 export const setAnisotropy = (n) => { anisotropy = n; };
 
-function canvasTex(key, w, h, draw, { srgb = true, repeat = true } = {}) {
+export function canvasTex(key, w, h, draw, { srgb = true, repeat = true } = {}) {
   if (cache.has(key)) return cache.get(key);
   const c = document.createElement('canvas');
   c.width = w; c.height = h;
@@ -224,7 +224,7 @@ export const crowdTexture = () => canvasTex('crowd', 512, 128, (g, w, h) => {
 
 export const BRANDS = [
   ['VOLTA', '#19c2b0', '#0f2a33'], ['KESTREL OIL', '#ffc83d', '#17191f'], ['Nimbus', '#f4f1e8', '#3a56c5'], ['TREADWELL', '#17191f', '#f4f1e8'],
-  ['PIPPA COLA', '#d8372a', '#fff4e0'], ['Orbit Tools', '#ff7a1a', '#17191f'], ['TURBO TOUR', '#17191f', '#ffc83d'], ['Halcyon', '#2f7f86', '#fff4e0'],
+  ['PIPPA COLA', '#d8372a', '#fff4e0'], ['Orbit Tools', '#ff7a1a', '#17191f'], ['HORN OK PUNE', '#17191f', '#ffc83d'], ['Halcyon', '#2f7f86', '#fff4e0'],
 ];
 export const brandTexture = (i) => canvasTex('brand' + i, 512, 128, (g, w, h) => {
   const [t, bg, fg] = BRANDS[i % BRANDS.length];

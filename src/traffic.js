@@ -39,8 +39,15 @@ const KINDS = [
 ];
 
 export class Traffic {
-  constructor(scene, graph, count) {
+  /**
+   * @param kinds what drives about, with weights; the default is ordinary cars
+   * @param left keep to the left, as in India
+   * @param reach how far away traffic may appear; smaller packs it more tightly round the player
+   */
+  constructor(scene, graph, count, { kinds = null, left = false, reach = 620 } = {}) {
     this.graph = graph;
+    this.kinds = kinds?.map((k) => ({ ...(k.box ? KINDS.find((q) => q.box === k.box) : KINDS.find((q) => q.id === k.id)), ...k }));
+    this.side = left ? 1 : -1; this.reach = reach;
     this.R = rng((Date.now() & 0xffff) + 1);
     this.cars = [];
     this.scene = scene;
@@ -57,11 +64,12 @@ export class Traffic {
   }
 
   _dress(c) {
-    const R = this.R, k = R() < 0.74 ? KINDS[R.int(0, 5)] : KINDS[R.int(6, 8)];
+    const R = this.R, k = this.kinds ? this._weighted() : R() < 0.74 ? KINDS[R.int(0, 5)] : KINDS[R.int(6, 8)];
     c.kind = k;
+    c.yield = 0; c.shift = 0; c.stop = 0; c.still = 0;
     c.halfL = k.len / 2; c.halfW = k.wid / 2; c.mass = k.mass;
     c.inertia = (k.mass * (k.len ** 2 + k.wid ** 2)) / 12;
-    c.mesh.geometry = k.box ? (this.boxes[k.box] ||= boxVehicle(k.box)) : bakedCar(CAR[k.id], R.pick(COLORS), { wheels: true, tails: true });
+    c.mesh.geometry = k.box ? (this.boxes[k.box] ||= k.geo ? k.geo() : boxVehicle(k.box)) : bakedCar(CAR[k.id], R.pick(COLORS), { wheels: true, tails: true });
   }
 
   _spawn(c, player, first) {
@@ -70,9 +78,9 @@ export class Traffic {
       const e = R.pick(g.edges);
       if (e.road.kind === 'dirt' || (e.road.kind === 'lane' && R() < 0.4)) continue;
       const s = R.range(e.s0, e.s1), p = e.road.path.at(s, this.p), d = Math.hypot(p.x - player.x, p.z - player.z);
-      if (d > 620 || d < (first ? 70 : 260)) continue;
+      if (d > this.reach || d < (first ? 45 : Math.min(260, this.reach * 0.5))) continue;
       const dir = R() < 0.5 ? 1 : -1;
-      if (this.cars.some((o) => o.on && Math.hypot(o.x - p.x, o.z - p.z) < 28)) continue;
+      if (this.cars.some((o) => o.on && Math.hypot(o.x - p.x, o.z - p.z) < (this.kinds ? 14 : 28))) continue;
       this._dress(c);
       Object.assign(c, { on: true, edge: e, s, dir, spin: 0, r: 0, hurt: 0, near: false, pick: R.range(0.86, 1.08) });
       const q = this._lane(c, 0);
@@ -95,7 +103,7 @@ export class Traffic {
       e = c.next.edge; dir = c.next.dir;
       s = clamp(dir > 0 ? e.s0 + over : e.s1 - over, e.s0, e.s1);
     }
-    const r = e.road, lane = r.kind === 'highway' ? (c.kind.v < 0.9 ? 5.7 : 5.4) : r.path.hw * 0.48, p = r.path.point(s, -dir * lane, this.o);
+    const r = e.road, lane = r.kind === 'highway' ? (c.kind.v < 0.9 ? 5.7 : 5.4) : r.path.hw * 0.48, p = r.path.point(s, this.side * dir * Math.min(r.path.hw - 1, lane + (c.shift || 0)), this.o);
     return { x: p.x, z: p.z, h: dir > 0 ? p.h : wrapAngle(p.h + Math.PI) };
   }
 
@@ -119,8 +127,14 @@ export class Traffic {
     for (const c of this.cars) {
       if (!c.on) { c.wait -= dt; if (first || c.wait <= 0) { c.wait = 0.5; this._spawn(c, player, first); } continue; }
       const dp = Math.hypot(c.x - player.x, c.z - player.z);
-      if (dp > 760 || (c.hurt > 6 && dp > 90)) { c.on = false; c.mesh.visible = false; continue; }
+      if (dp > this.reach + 140 || (c.hurt > 6 && dp > 90)) { c.on = false; c.mesh.visible = false; continue; }
 
+      if (this.kinds) {
+        // Last resort for a jam: whoever has been stuck longest turns off somewhere, out of sight if possible.
+        c.still = c.v < 1.2 ? c.still + dt : Math.max(0, c.still - dt * 0.4);
+        const seen = (c.x - player.x) * Math.sin(player.h) + (c.z - player.z) * Math.cos(player.h) > -3 && dp < 40;
+        if (c.still > (seen ? 9 : 6)) { c.on = false; c.still = 0; c.mesh.visible = false; continue; }
+      }
       if (c.hurt > 0 && (c.spin > 0.02 || c.hurt < 1.6)) {
         // Knocked loose: slides to rest under friction.
         c.hurt += dt;
@@ -134,13 +148,22 @@ export class Traffic {
         const pr = c.edge.road.path;
         // Speed: the limit, corners ahead, junctions, and whoever is in front.
         let want = this._limit(c);
+        // Hooted at: hurry up and squeeze over.
+        c.yield = Math.max(0, (c.yield || 0) - dt);
+        // Stuck for a while, or hooted at: stop queueing politely and edge round whatever is in the way.
+        const jam = !!this.kinds && (c.yield > 0 || c.stop > 2.5), px = player.x - c.x, pz = player.z - c.z, fh = Math.sin(c.h), ch = Math.cos(c.h), pf = px * fh + pz * ch, pl = px * ch - pz * fh;
+        c.stop = c.v < 0.6 ? Math.min(5, (c.stop || 0) + dt) : Math.max(0, (c.stop || 0) - dt * 0.6);
+        const ahead = jam && pf > -3 && pf < 16 && Math.abs(pl) < 4.5;
+        c.shift = damp(c.shift || 0, ahead ? (pl > 0 ? -3.2 : 2.4) : c.yield ? 2.4 : 0, 2.5, dt);
+        if (c.yield) want *= 1.35;
         for (const a of [12, 28, 45]) { const k = Math.abs(pr.K[pr.wrapI(Math.round((c.s + c.dir * a) / pr.ds))] || 0); if (k > 0.002) want = Math.min(want, Math.sqrt(3.6 / k) + a * 0.12); }
         const left = c.dir > 0 ? c.edge.s1 - c.s : c.s - c.edge.s0;
         if (left < 45 && c.next && c.next.edge.road !== c.edge.road) want = Math.min(want, 6.5 + left * 0.3);
         const fx = Math.sin(c.h), fz = Math.cos(c.h);
-        const block = (o, len, vf) => { const dx = o.x - c.x, dz = o.z - c.z, f = dx * fx + dz * fz, l = Math.abs(dx * fz - dz * fx); if (f > 0 && f < 34 && l < 1.9) want = Math.min(want, Math.max(0, vf + (f - len - c.halfL - 4) * 0.55)); };
+        const block = (o, len, vf) => { const dx = o.x - c.x, dz = o.z - c.z, f = dx * fx + dz * fz, l = Math.abs(dx * fz - dz * fx); if (f > 0 && f < 34 && l < (jam ? c.halfW + player.halfW + 0.25 : 1.9)) want = Math.min(want, Math.max(0, vf + (f - len - c.halfL - 4) * 0.55)); };
         block(player, player.halfL, Math.max(0, player.vx * fx + player.vz * fz));
-        for (const o of this.cars) if (o !== c && o.on && Math.abs(o.x - c.x) < 36 && Math.abs(o.z - c.z) < 36 && Math.cos(o.h - c.h) > 0) block(o, o.halfL, Math.max(0, o.vx * fx + o.vz * fz));
+        if (jam && pf - player.halfL - c.halfL > 0.8) want = Math.max(want, 2);
+        if (!jam) for (const o of this.cars) if (o !== c && o.on && Math.abs(o.x - c.x) < 36 && Math.abs(o.z - c.z) < 36 && Math.cos(o.h - c.h) > 0) block(o, o.halfL, Math.max(0, o.vx * fx + o.vz * fz));
         c.v += clamp(want - c.v, -9 * dt, 3.2 * dt);
         c.s += c.dir * c.v * dt;
         if (c.s > c.edge.s1 || c.s < c.edge.s0) {
@@ -172,6 +195,24 @@ export class Traffic {
       c.mesh.rotation.set(-Math.atan(g), c.h, 0);
     }
     return hits;
+  }
+
+  _weighted() {
+    let r = this.R() * this.kinds.reduce((a, k) => a + k.w, 0);
+    for (const k of this.kinds) { r -= k.w; if (r <= 0) return k; }
+    return this.kinds[0];
+  }
+
+  /** A horn: whoever is ahead of the player moves aside. Returns how many heard it. */
+  hoot(player, reach = 34) {
+    const s = Math.sin(player.h), k = Math.cos(player.h);
+    let n = 0;
+    for (const c of this.cars) {
+      if (!c.on) continue;
+      const dx = c.x - player.x, dz = c.z - player.z, f = dx * s + dz * k;
+      if (f > 0 && f < reach && Math.abs(dx * k - dz * s) < 7) { c.yield = 3; n++; }
+    }
+    return n;
   }
 
   hide() { for (const c of this.cars) { c.on = false; c.mesh.visible = false; } }

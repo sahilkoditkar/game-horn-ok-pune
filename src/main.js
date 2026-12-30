@@ -9,6 +9,8 @@ import { UI } from './ui.js';
 import { Showroom } from './showroom.js';
 import { RaceMode } from './race.js';
 import { WorldMode } from './openworld.js';
+import { HireMode, rupees } from './hire.js';
+import { starRow } from './hud.js';
 import { MapScreen } from './map.js';
 import { CarModel, setClearcoat } from './carmodel.js';
 import { makeRivals } from './grid.js';
@@ -25,6 +27,9 @@ const xpFor = (pos) => (pos === 1 ? XP.win : pos <= 3 ? XP.podium : XP.finish);
 class App {
   constructor() {
     this.touchy = isTouch();
+    // The original racing game is still here, at index.html?classic
+    this.classic = new URLSearchParams(location.search).has('classic');
+    if (this.classic) document.title = 'Turbo Tour';
     this.canFull = !!document.documentElement.requestFullscreen && !navigator.standalone;
     this.audio = audio;
     this.engine = new Engine($('gl'), save.settings.quality);
@@ -238,6 +243,32 @@ class App {
     this.input.split = false;
     return this._load(this.world, 'Turbo Tour');
   }
+  // --- driving for hire -----------------------------------------------------------------------------------------
+  /** Starts a shift. kind: people or cargo */
+  playHire(kind) {
+    this.input.split = false;
+    if (this.world) { this.world.choose(kind); return this._backToWorld(); }
+    this.world = new HireMode(this);
+    this.world.choose(kind);
+    return this._load(this.world, 'Horn OK Pune');
+  }
+  endShift(o) {
+    this.world.sleep();
+    this.touch.hide();
+    audio.quiet();
+    this.dirty = 2;
+    const other = o.kind === 'people' ? 'cargo' : 'people', clean = o.stars === o.of;
+    this.ui.results({
+      title: clean ? 'Ek number!' : o.stars >= o.of * 0.6 ? 'Good shift' : o.stars ? 'Long day' : 'Savkash next time',
+      sub: `${o.kind === 'people' ? 'People OK' : 'Cargo OK'} · ${o.stars} of ${o.of} stars${o.record ? ' · your best shift yet' : ''}`,
+      rows: o.rows.map((r, i) => ({ pos: i + 1, color: r.color, name: `${r.title} → ${r.to}`, time: rupees(r.total), extra: r.over === 'boom' ? 'Boom!' : r.over === 'quit' ? 'Got out' : r.over ? 'Ruined' : starRow(r.stars) })),
+      money: [['Fares', rupees(o.rows.reduce((a, r) => a + r.fare, 0))], ['Tips and extras', rupees(o.rows.reduce((a, r) => a + r.total - r.fare, 0))], ['Total', rupees(o.total)], ['Best shift', rupees(o.best)]],
+      buttons: [['Another shift', () => this.playHire(o.kind), true], [other === 'cargo' ? 'Try cargo' : 'Try people', () => this.playHire(other)], ['Main menu', () => this.toMenu()]],
+      cls: clean ? 'gold' : '',
+    });
+    audio.chime(o.stars > 0);
+  }
+
   _backToWorld() {
     this._endRace();
     this.input.split = false;
@@ -262,7 +293,7 @@ class App {
     w.hud.el.hidden = false;
     this.last = performance.now();
     w.resume();
-    this.showControls(true, { world: true });
+    this.showControls(true, { world: true, horn: w.hire });
     this.dirty = 2;
   }
   openMap() { this._overWorld(); this.map = new MapScreen(this, this.world); }
@@ -360,7 +391,9 @@ class App {
     this.touch.hide();
     this.dirty = 2;
     const w = this.mode === this.world, o = this.raceOpts, resume = () => this.resume();
-    this.ui.pause(w
+    this.ui.pause(w && this.world.hire
+      ? { resume, restart: () => this.playHire(this.world.job), restartLabel: 'Start the shift again', map: () => { this.resume(); this.openMap(); }, quit: () => this.toMenu(), quitLabel: 'Quit to menu' }
+      : w
       ? { resume, map: () => { this.resume(); this.openMap(); }, garage: () => { this.resume(); this.world.fastTravel(HQ); }, quit: () => this.toMenu(), quitLabel: 'Save and quit to menu' }
       : { resume, restart: () => o.restart(), quit: () => { this.ui.clear(); o.quit(); }, quitLabel: o.quitLabel });
   }
@@ -368,7 +401,7 @@ class App {
     this.ui.clear();
     this.isPaused = false;
     this.last = performance.now();
-    this.showControls(!this.race?.split || this.mode === this.world, { world: this.mode === this.world });
+    this.showControls(!this.race?.split || this.mode === this.world, { world: this.mode === this.world, horn: this.mode === this.world && this.world.hire });
   }
 }
 

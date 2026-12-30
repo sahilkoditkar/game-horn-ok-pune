@@ -74,6 +74,17 @@ class Audio {
   whoosh() { this.burst(0.35, 700, { type: 'bandpass', q: 1.2, vol: 0.3, to: 2400 }); }
   horn() { this.tone(392, 0.4, { type: 'sawtooth', vol: 0.1 }); this.tone(494, 0.4, { type: 'sawtooth', vol: 0.1 }); }
 
+  /** The taxi's beep-beep, or the truck's musical horn. */
+  honk(truck) {
+    if (truck) [392, 494, 587, 494, 392].forEach((f, i) => { for (const k of [1, 1.26]) this.tone(f * k, i === 4 ? 0.34 : 0.13, { type: 'sawtooth', vol: 0.085, at: i * 0.115 }); });
+    else for (const at of [0, 0.17]) for (const f of [440, 554]) this.tone(f, 0.12, { type: 'square', vol: 0.07, at });
+  }
+  boom() { this.burst(1.6, 1600, { vol: 1, to: 60 }); this.burst(0.35, 5200, { vol: 0.6, to: 500 }); this.tone(78, 1.1, { type: 'sine', vol: 0.8, to: 26 }); }
+  pop() { this.burst(0.4, 2400 + Math.random() * 1800, { vol: 0.35, to: 200 }); for (let i = 0; i < 5; i++) this.burst(0.04, 6000, { type: 'highpass', vol: 0.12, at: 0.12 + Math.random() * 0.4 }); }
+  fuse(heat) { this.burst(0.3, 6500, { type: 'highpass', vol: 0.05 + 0.13 * heat }); }
+  /** A little burst of cartoon talk. */
+  chirp() { for (let i = 0; i < 4; i++) this.tone(230 + Math.random() * 190, 0.06, { type: 'triangle', vol: 0.12, at: i * 0.075 }); }
+
   /** A continuous engine with tyre and wind noise. Returns {update(car, dist, pan), stop()}. */
   engine(voice = 1, own = true) {
     if (!this.ctx) return null;
@@ -129,6 +140,7 @@ class Audio {
       menu: { bpm: 98, prog: [[0, 7, 10, 14], [-4, 3, 8, 12], [-2, 5, 10, 14], [-5, 2, 7, 10]], root: 57, drums: 0.5 },
       world: { bpm: 112, prog: [[0, 7, 12, 16], [-3, 4, 9, 12], [5, 9, 12, 17], [-5, 2, 7, 11]], root: 55, drums: 0.7 },
       race: { bpm: 138, prog: [[0, 7, 12, 15], [0, 7, 10, 15], [-4, 3, 8, 12], [-2, 5, 10, 14]], root: 52, drums: 1 },
+      hire: { bpm: 104, prog: [[0, 7, 12, 16], [0, 5, 9, 12], [-2, 5, 10, 14], [0, 7, 12, 19]], root: 55, drums: 0.35, dhol: true },
     }[mood];
     let step = 0, next = 0;
     const hz = (n) => 440 * Math.pow(2, (n - 69) / 12), arp = [0, 2, 1, 3, 2, 1, 3, 2];
@@ -146,6 +158,9 @@ class Audio {
         if (i % 8 === 0) this.tone(130, 0.16, { type: 'sine', vol: 0.5 * S.drums, to: 42, at, bus: B });
         if (i % 8 === 4) this.burst(0.13, 1900, { type: 'bandpass', q: 0.7, vol: 0.28 * S.drums, at, bus: B });
         if (i % 2 === 0) this.burst(0.03, 7500, { type: 'highpass', vol: 0.09 * S.drums, at, bus: B });
+        // Dhol: low hits on one skin, sharp ones on the other.
+        if (S.dhol && [0, 3, 6, 8, 11, 14].includes(i)) this.tone(105, 0.2, { type: 'sine', vol: i % 8 ? 0.26 : 0.42, to: 62, at, bus: B });
+        if (S.dhol && [2, 5, 7, 10, 13, 15].includes(i)) this.burst(0.05, 2700, { type: 'bandpass', q: 2.4, vol: i % 5 ? 0.13 : 0.24, at, bus: B });
         step++;
         next += d;
       }

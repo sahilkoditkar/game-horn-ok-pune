@@ -35,7 +35,14 @@ export const CARS = [
   { id: 'apex', name: 'Apex F1', price: 60000, cls: 'X', top: 348, power: 680, grip: 1.82, brake: 2.0, aero: 1.3, mass: 790, drift: 0.7, rally: 0, awd: 0.84,
     body: 'f1', len: 5.3, wid: 1.95, wb: 3.4, wheel: 0.36, color: '#e0262d', accent: '#f4f1e8', blurb: 'Open wheels, enormous wings. Nothing else corners like it.', voice: 1.6 },
 ];
-export const CAR = Object.fromEntries(CARS.map((c) => [c.id, c]));
+/** Horn OK Pune's own vehicles. Not for sale in the race career. `cam` lifts the chase camera. */
+export const HIRE = [
+  { id: 'taxi', name: 'Pune Taxi', price: 0, cls: 'D', top: 150, power: 135, grip: 1.05, brake: 1.02, aero: 0, mass: 1120, drift: 1.15, rally: 0.1, awd: 0.66,
+    body: 'taxi', len: 4.15, wid: 1.7, wb: 2.5, wheel: 0.32, color: '#ffc21a', blurb: 'Yellow, tough and allergic to lanes.', voice: 0.9, cam: 0.15 },
+  { id: 'truck', name: 'Painted Truck', price: 0, cls: 'D', top: 100, power: 74, grip: 0.76, brake: 0.8, aero: 0, mass: 3900, drift: 0.7, rally: 0.25, awd: 0.55,
+    body: 'truck', len: 6.1, wid: 2.1, wb: 3.45, wheel: 0.42, color: '#f0641e', blurb: 'Medium size, maximum paint.', voice: 0.52, cam: 1.15 },
+];
+export const CAR = Object.fromEntries([...CARS, ...HIRE].map((c) => [c.id, c]));
 
 export const PAINTS = ['#d8372a', '#ff7a1a', '#ffc83d', '#7fb03a', '#243b2e', '#19c2b0', '#2f7f86', '#3a56c5', '#1c2b4a', '#6d4a9c', '#d96a9a', '#8c1c2b', '#f4f1e8', '#9aa3a8', '#4a4f57', '#17191f'];
 

@@ -3,6 +3,7 @@ import { wrapAngle, lerp, clamp } from './util.js';
 
 export class RoadGraph {
   constructor(roads) {
+    this.uturn = 90; // metres worth driving to avoid turning round in the road
     this.roads = roads;
     this.nodes = [];
     this.cuts = roads.map(() => []); // per road: [{s, node}]
@@ -86,7 +87,10 @@ export class RoadGraph {
     for (const e of this.byRoad.get(road) || []) {
       for (const t of [s, s + road.path.length]) if (t >= e.s0 - 0.5 && t <= e.s1 + 0.5) return { edge: e, s: clamp(t, e.s0, e.s1) };
     }
-    return null;
+    // On the last few metres past a road's final junction: the edge that ends there.
+    let b = null, bd = 30;
+    for (const e of this.byRoad.get(road) || []) for (const q of [e.s0, e.s1]) if (Math.abs(q - s) < bd) { bd = Math.abs(q - s); b = { edge: e, s: q }; }
+    return b;
   }
 
   /**
@@ -103,7 +107,7 @@ export class RoadGraph {
     if (heading != null) {
       // Prefer carrying on over an immediate U-turn.
       const h = from.edge.road.path.at(from.s, {}).h, along = Math.cos(wrapAngle(heading - h));
-      if (along < -0.3) penB = 90; else if (along > 0.3) penA = 90;
+      if (along < -0.3) penB = this.uturn; else if (along > 0.3) penA = this.uturn;
     }
     let direct = Infinity;
     if (from.edge === to.edge) direct = Math.abs(to.s - from.s) / f + (to.s > from.s ? penB : penA);

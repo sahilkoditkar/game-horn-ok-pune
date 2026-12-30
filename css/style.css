@@ -341,3 +341,37 @@ input[type=range]::-moz-range-thumb { width: 18px; height: 32px; background: var
 .map-card:not([hidden]) ~ .map-credit { display: none; }
 .map-credit { position: absolute; left: calc(var(--l, 0px) + 8px); bottom: 4px; margin: 0; font-size: 10px; color: #fff4e0; opacity: .85; text-shadow: 0 1px 2px #17191f; pointer-events: none; }
 .is-touch .toasts i { display: none; }
+
+/* ---- Horn OK Pune ---- */
+.main.hire::before { background: #ffc21a; }
+.main.hire::after { background: repeating-linear-gradient(172deg, #d8261c 0 22px, #0e8f6e 22px 44px, #fff4e0 44px 50px); }
+.hire .title h1 { font-size: clamp(44px, 13.4vh, 124px); line-height: .84; }
+.hire .title h1 span:nth-child(-n+2) { display: inline-block; padding: 0; color: var(--ink); }
+.hire .title h1 span:nth-child(2) { color: #0e8f6e; margin-left: .16em; }
+.hire .title h1 span:nth-child(3) { color: #d8261c; padding-left: .3em; }
+.sign { position: relative; display: flex; align-items: center; gap: 14px; width: min(33vw, 400px); min-height: clamp(72px, 15.5vh, 132px); padding: 10px 16px; text-align: left; color: var(--cream); background: #d8261c; border: 5px solid #17191f; box-shadow: inset 0 0 0 5px #ffc83d; animation: in .3s calc(var(--i) * 60ms) backwards ease-out; transition: transform .14s; }
+.sign + .sign { margin-top: 1vh; }
+.sign.cargo { background: #1d57c9; }
+.sign svg { width: clamp(44px, 9.5vh, 82px); flex: none; }
+.sign b { display: block; font: italic 900 clamp(26px, 6.2vh, 50px)/1 var(--sans); color: #ffc83d; text-shadow: 2px 3px 0 #17191f; white-space: nowrap; }
+.sign i { display: block; margin-top: 5px; font: 500 clamp(13px, 2vh, 16px)/1.25 var(--text); }
+.sign:hover, .sign:focus-visible { transform: translateX(10px); outline: none; box-shadow: inset 0 0 0 5px #fff4e0; }
+.hud.hire .cash { font: italic 900 clamp(28px, 5.4vh, 46px)/1 var(--sans); color: var(--sun); }
+.side { position: absolute; right: var(--r); top: var(--t); width: clamp(210px, 23vw, 290px); }
+.trip { background: #17191fdb; padding: 12px 16px 13px; text-shadow: none; border-top: 5px solid var(--sun); }
+.trip[hidden] { display: none; }
+.trip h4 { font: italic 800 clamp(18px, 3.2vh, 25px)/1.05 var(--sans); color: var(--c); margin: 0 0 8px; }
+.trip p { font: 500 14px/1.35 var(--text); margin: 0 0 6px; } .trip .w { color: var(--sun); } .trip .tip { border-top: 1px solid #fff4e033; padding-top: 8px; margin: 8px 0 0; }
+.tm { display: grid; grid-template-columns: 1fr auto; font: 700 15px/1.2 var(--sans); margin-top: 7px; } .tm em { font-style: normal; }
+.tm .bar { grid-column: 1 / -1; background: #fff4e02e; height: 9px; margin-top: 4px; } .tm .bar i { background: var(--mint); } .tm.mid .bar i { background: var(--sun); } .tm.bad .bar i { background: var(--red); }
+.bubble { position: relative; margin-top: 14px; background: var(--cream); color: var(--ink); text-shadow: none; padding: 9px 16px 11px; border-radius: 14px; animation: pop .22s ease-out; }
+.bubble[hidden] { display: none; }
+.bubble::before { content: ""; position: absolute; left: 24px; top: -10px; border: 11px solid transparent; border-bottom-color: var(--cream); border-top: 0; }
+.bubble b { display: block; font: italic 800 15px/1.2 var(--sans); color: #c2255c; } .bubble span { font: 600 17px/1.3 var(--text); }
+@keyframes pop { from { transform: scale(.7); opacity: 0; } }
+.pedal.horn { background: #ffc83d; } .pedal.horn b { color: var(--ink); text-shadow: none; }
+.touch-on .side { top: calc(var(--t) + 58px); width: 214px; } .touch-on .trip { padding: 8px 12px 10px; }
+.touch-on .trip p { font-size: 13px; line-height: 1.25; } .touch-on .tm { margin-top: 4px; font-size: 14px; } .touch-on .trip h4 { font-size: 18px; margin-bottom: 4px; }
+.touch-on .bubble { position: fixed; left: var(--l); top: calc(var(--t) + 134px); width: 232px; margin: 0; } .touch-on .bubble::before { display: none; } .touch-on .bubble span { font-size: 15px; }
+@media (max-height: 480px) { .results dl { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; align-content: start; } .touch-on .hire .prompt { padding: 6px 12px; right: auto; left: 50%; max-width: 250px; font-size: 14px; } .touch-on .hire .prompt b { font-size: 18px; } .hire .title h1 { font-size: 15vh; } .sign { min-height: 19vh; width: 36vw; } .sign + .sign { margin-top: 2vh; } }
+.hire .toasts { right: auto; left: var(--l); top: 21vh; justify-items: start; } .touch-on .hire .toasts { top: calc(var(--t) + 204px); }

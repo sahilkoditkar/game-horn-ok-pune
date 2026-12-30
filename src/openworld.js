@@ -20,7 +20,7 @@ const TYPE_NAME = { race: 'Race', stage: 'Stage', champ: 'Championship', garage:
 export const typeName = (p) => (p.kind === 'dealer' ? 'Dealership' : p.kind === 'tuning' ? 'Tuning shop' : TYPE_NAME[p.type]);
 
 /** Arrows painted along the GPS route ahead of the car. */
-class RouteLine {
+export class RouteLine {
   constructor(scene, max = 46) {
     this.max = max;
     const g = (this.g = new THREE.BufferGeometry());

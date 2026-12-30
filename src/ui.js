@@ -2,6 +2,7 @@
 import { CARS, CAR, PAINTS, UPGRADES, MAX_UPGRADE, upgradeCost, carSpec, rating, noUpgrades, DIFFICULTY, EVENT, CHAMPS, CHAMP_POINTS, prizeFor, REGIONS } from './data.js';
 import { TRACKS, TRACK, SURFACE_NAME, trackSVG } from './trackdefs.js';
 import { save, levelInfo } from './save.js';
+import { VEHICLE, book, rupees } from './hire.js';
 import { audio } from './audio.js';
 import { TOUCH_LAYOUTS, TouchControls } from './touch.js';
 import { CAMERAS } from './camera.js';
@@ -12,6 +13,8 @@ const cr = (n) => `<span class="crd">${fmtInt(n)}<i>cr</i></span>`;
 const svg = (t, w = 200, h = 120, pad = 12) => { const s = trackSVG(t, w, h, pad); return `<svg class="tsvg" viewBox="0 0 ${w} ${h}" aria-hidden="true"><path d="${s.d}"/><circle cx="${s.sx}" cy="${s.sz}" r="5"/></svg>`; };
 const kmText = (t) => `${(t.len / 1000).toFixed(1)} km`;
 const topSpeed = (ms) => Math.round(save.settings.units === 'mph' ? ms * 2.23694 : ms * 3.6);
+
+const LOTUS = `<svg viewBox="0 0 100 70" aria-hidden="true">${[-60, 60, -36, 36, -14, 14].map((a, i) => `<path transform="rotate(${a} 50 62)" d="M50 62C36 40 42 18 50 6c8 12 14 34 0 56Z" fill="${['#ff5f8f', '#ff5f8f', '#ff8fb0', '#ff8fb0', '#ffd0dc', '#ffd0dc'][i]}"/>`).join('')}<ellipse cx="50" cy="63" rx="36" ry="5" fill="#2f9a55"/></svg>`;
 
 export class UI {
   constructor(app, root) {
@@ -118,6 +121,38 @@ export class UI {
 
   // --- main menu ---------------------------------------------------------------------------------
   main() {
+    if (this.app.classic) return this.classicMain();
+    this.clear();
+    const show = (k) => this.app.showCar(VEHICLE[k], CAR[VEHICLE[k]].color);
+    show('people');
+    const best = (k) => (book.best[k] ? `Best shift ${rupees(book.best[k])}` : k === 'people' ? 'Pick up and drop passengers' : 'Move loads without spilling them');
+    const el = this.push({
+      cls: 'main hire',
+      focus: '[data-a=people]',
+      html: () => `<div class="title"><h1><span>Horn</span><span>OK</span><span>Pune</span></h1></div>
+        <nav>${[['people', 'People OK', 'Yellow taxi'], ['cargo', 'Cargo OK', 'Painted truck']].map(([a, n, v], i) => `<button class="sign ${a}" data-a="${a}" style="--i:${i}">${LOTUS}<span><b>${n}</b><i>${v}. ${best(a)}</i></span></button>`).join('')}</nav>
+        <footer><button class="btn sm" data-a="settings">Settings</button><button class="btn sm" data-a="how">How to play</button>${this.app.canFull ? '<button class="btn sm" data-a="full">Full screen</button>' : ''}</footer>
+        ${book.cash ? `<p class="cap"><b>${rupees(book.cash)}</b> earned</p>` : ''}`,
+      on: {
+        people: this.ok(() => this.app.playHire('people')), cargo: this.ok(() => this.app.playHire('cargo')),
+        settings: this.ok(() => this.settings()), how: this.ok(() => this.howHire()), full: () => this.app.fullscreen(true),
+      },
+      back: () => {},
+    });
+    // Point at a job to see what you would drive.
+for (const e of ['pointerover', 'focusin']) el.el.addEventListener(e, (q) => { const k = q.target.closest?.('.sign')?.dataset.a; if (k && this.shown !== k) { this.shown = k; show(k); } });
+    this.shown = 'people';
+    return undefined;
+  }
+
+  howHire() {
+    const row = (k, v) => `<tr><td>${k.split(' ').map((x) => `<kbd>${x}</kbd>`).join('')}</td><td>${v}</td></tr>`;
+    this.push({ cls: 'panel', html: () => `${this.head('How to play')}<div class="scroll body cols"><section><h3>The job</h3><p>Follow the arrows to a ring and stop inside it to pick up. Then drive to the red ring and stop again. A shift is a handful of trips. There are no races and no rivals.</p><h3>People OK</h3><p>Everyone wants a different ride. The student is late, Aaji wants it gentle, and Mr. Kulkarni is on a call. Keep their patience up for a tip.</p></section>
+      <section><h3>Cargo OK</h3><p>Hard braking, sharp corners, bumps and knocks all upset the load. Slow down before the corner, not in it. And be very kind to the firecrackers.</p><h3>Horn</h3><p>Traffic moves aside when you use it. Some passengers mind the noise.</p></section>
+      <section><h3>Keyboard</h3><table>${row('W A S D', 'Drive (or the arrow keys)')}${row('H', 'Horn')}${row('Space', 'Handbrake')}${row('M', 'Map')}${row('C', 'Change camera')}${row('R', 'Back on the road')}${row('Esc', 'Pause')}</table><h3>Phone</h3><p>Steer on the left; brake and horn are on the right. The car goes by itself and slows down for the ring.</p></section></div>`, on: {} });
+  }
+
+  classicMain() {
     this.clear();
     this.app.showCar(save.d.current, save.car.color);
     const items = [['play', 'Play', () => (save.started ? `Level ${save.level} · ${fmtInt(save.d.credits)} cr` : 'Open-world career')], ['quick', 'Quick Race', () => 'One race, your rules'], ['split', 'Split Screen', () => (this.app.touchy && !this.app.input.pads.length ? 'Needs a keyboard or gamepads' : 'Two players, one screen')], ['trial', 'Time Trial', () => 'Chase your own ghost']];
@@ -278,7 +313,7 @@ export class UI {
   pause(o) {
     this.push({
       cls: 'pausem', back: o.resume,
-      html: () => `<div class="pcol"><h2>Paused</h2>${this.b('resume', 'Resume', { hot: true })}${o.restart ? this.b('restart', 'Restart') : ''}${o.map ? this.b('map', 'Map') : ''}${o.garage ? this.b('fast', 'Go to Festival HQ') : ''}${this.b('settings', 'Settings')}${this.b('quit', o.quitLabel)}</div>`,
+      html: () => `<div class="pcol"><h2>Paused</h2>${this.b('resume', 'Resume', { hot: true })}${o.restart ? this.b('restart', o.restartLabel || 'Restart') : ''}${o.map ? this.b('map', 'Map') : ''}${o.garage ? this.b('fast', 'Go to Festival HQ') : ''}${this.b('settings', 'Settings')}${this.b('quit', o.quitLabel)}</div>`,
       on: { resume: this.ok(o.resume), restart: this.ok(() => o.restart()), map: this.ok(() => o.map()), fast: this.ok(() => o.garage()), settings: this.ok(() => this.settings()), quit: this.ok(o.quit) },
     });
   }
@@ -300,12 +335,12 @@ export class UI {
         <div class="opt"><label>Camera</label>${seg('camera', CAMERAS.map((c, i) => [i, c]))}</div><div class="opt"><label>Speed in</label>${seg('units', [['kmh', 'km/h'], ['mph', 'mph']])}</div></section>
         <section><h3>Picture</h3><div class="opt"><label>Quality</label>${seg('quality', [['auto', 'Auto'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High']])}</div><p class="dim">Auto picks a level for this device and lowers the resolution when things get busy. Scenery changes with the next race or visit.</p></section>
         <section><h3>Sound</h3>${vol('master', 'Overall')}${vol('sfx', 'Effects')}${vol('music', 'Music')}</section>
-        <section><h3>Progress</h3>${ask ? `<p>This deletes your cars, credits, stars and level. Best times stay.</p><div class="row">${this.b('wipe', 'Delete progress', { cls: 'danger' })}${this.b('keep', 'Keep it')}</div>` : this.b('ask', 'Reset career', { cls: 'sm', off: !!this.app.mode })}</section></div>`,
+        <section><h3>Progress</h3>${ask ? `<p>${this.app.classic ? 'This deletes your cars, credits, stars and level. Best times stay.' : 'This deletes your earnings and best shifts.'}</p><div class="row">${this.b('wipe', 'Delete progress', { cls: 'danger' })}${this.b('keep', 'Keep it')}</div>` : this.b('ask', this.app.classic ? 'Reset career' : 'Reset earnings', { cls: 'sm', off: !!this.app.mode })}</section></div>`,
       on: {
         touch: async (v) => { if (v === 'tilt' && !(await TouchControls.askTilt())) { audio.ui('no'); this.app.note('Tilt needs permission to use motion sensors.'); return; } put('touch')(v); },
         autoGas: put('autoGas', bool), assist: put('assist', bool), routeLine: put('routeLine', bool), camera: put('camera', Number, () => this.app.syncCamera()), units: put('units'), quality: put('quality', undefined, () => this.app.setQuality()),
         master: (v) => { s.master = v; audio.volumes(); save.commitSettings(); }, sfx: (v) => { s.sfx = v; audio.volumes(); save.commitSettings(); }, music: (v) => { s.music = v; audio.volumes(); save.commitSettings(); }, tiltSens: (v) => { s.tiltSens = v; save.commitSettings(); },
-        ask: () => { ask = true; this.refresh(); }, keep: () => { ask = false; this.refresh(); }, wipe: () => { save.reset(); ask = false; this.app.dropWorld(); audio.ui('ok'); this.refresh(); },
+        ask: () => { ask = true; this.refresh(); }, keep: () => { ask = false; this.refresh(); }, wipe: () => { if (this.app.classic) save.reset(); else book.reset(); ask = false; this.app.dropWorld(); audio.ui('ok'); this.refresh(); },
       },
       back: () => { this.pop(); if (this.stack.length === 1 && this.top.cls === 'main') this.app.showCar(save.d.current, save.car.color); },
     });

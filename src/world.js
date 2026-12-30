@@ -17,7 +17,7 @@ const OFF = { city: 'grass', meadow: 'grass', forest: 'grass', desert: 'sand', a
 const inCity = (x, z, m = 0) => W.cityDist(x, z) < m;
 const wet = {};
 
-export const MARK = { race: '#ff4b2b', stage: '#ff8a1f', champ: '#ffc83d', garage: '#19c2b0', trap: '#4aa3ff', drift: '#c36bff', avg: '#4aa3ff' };
+export const MARK = { stop: '#98a2a8', job: '#ffc83d', drop: '#ff4b2b', race: '#ff4b2b', stage: '#ff8a1f', champ: '#ffc83d', garage: '#19c2b0', trap: '#4aa3ff', drift: '#c36bff', avg: '#4aa3ff' };
 
 /** Grid of fixed obstacles. */
 class Colliders {
@@ -35,8 +35,10 @@ class Colliders {
 }
 
 export class World {
-  constructor(engine) {
+  /** @param races false leaves out the race markers, speed traps and bonus boards */
+  constructor(engine, { races = true } = {}) {
     this.engine = engine;
+    this.races = races;
     this.scene = new THREE.Scene();
     this.col = new Colliders();
     this.spin = [];
@@ -61,9 +63,9 @@ export class World {
     yield ['Laying 70 km of road', 0.5];
     this._roads();
     this._bridges();
-    yield ['Building Punawadi', 0.62];
+    yield [this.races ? 'Building Punawadi' : 'Building Pune', 0.62];
     this._city();
-    yield ['Opening the festival', 0.7];
+    yield [this.races ? 'Opening the festival' : 'Opening the shops', 0.7];
     this._landmarks();
     this._places();
     yield ['Planting trees', 0.8];
@@ -410,7 +412,7 @@ export class World {
   _places() {
     this.marks = [];
     const beam = beamTexture();
-    for (const p of W.places) {
+    for (const p of this.races ? W.places : []) {
       const col = MARK[p.type], road = W.ROAD[p.road].path;
       p.y = this.height(p.x, p.z);
       if (['race', 'stage', 'champ', 'garage'].includes(p.type)) {
@@ -449,7 +451,7 @@ export class World {
       }
     }
     // Bonus boards.
-    this.boards = W.boards.map((b, i) => {
+    this.boards = (this.races ? W.boards : []).map((b, i) => {
       const y = this.height(b.x, b.z), g = new THREE.Group();
       const f = new Builder();
       f.box(0, 0.55, 0, 3.5, 2.4, 0.12, '#ffc83d').box(-1.3, -0.4, 0, 0.14, 1, 0.14, '#7b5a3b').box(1.3, -0.4, 0, 0.14, 1, 0.14, '#7b5a3b');
@@ -644,12 +646,12 @@ export function drawIcon(g, type, x, y, r, col, ink = '#17191f') {
   g.fillStyle = ink; g.strokeStyle = ink; g.lineWidth = r * 0.17; g.lineCap = g.lineJoin = 'round';
   const s = r * 0.55;
   g.beginPath();
-  if (type === 'race') { for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) if ((i + j) % 2 === 0) g.rect(-s * 0.7 + i * s * 0.6, -s * 0.85 + j * s * 0.6, s * 0.6, s * 0.6); g.rect(-s * 0.95, -s * 0.95, s * 0.2, s * 2); g.fill(); } else if (type === 'stage') { g.moveTo(-s, s * 0.8); g.quadraticCurveTo(-s * 0.2, s * 0.9, 0, 0); g.quadraticCurveTo(s * 0.2, -s * 0.9, s, -s * 0.8); g.stroke(); g.beginPath(); g.arc(-s, s * 0.8, r * 0.17, 0, 7); g.arc(s, -s * 0.8, r * 0.17, 0, 7); g.fill(); } else if (type === 'champ') { g.moveTo(-s * 0.7, -s); g.lineTo(s * 0.7, -s); g.quadraticCurveTo(s * 0.7, s * 0.3, 0, s * 0.35); g.quadraticCurveTo(-s * 0.7, s * 0.3, -s * 0.7, -s); g.fill(); g.fillRect(-s * 0.13, s * 0.2, s * 0.26, s * 0.6); g.fillRect(-s * 0.55, s * 0.75, s * 1.1, s * 0.28); } else if (type === 'garage') { g.moveTo(-s, -s * 0.1); g.lineTo(0, -s); g.lineTo(s, -s * 0.1); g.lineTo(s, s * 0.9); g.lineTo(-s, s * 0.9); g.fill(); g.fillStyle = col; g.fillRect(-s * 0.6, s * 0.05, s * 1.2, s * 0.22); g.fillRect(-s * 0.6, s * 0.42, s * 1.2, s * 0.22); } else if (type === 'drift') { for (const o of [-0.45, 0.35]) { g.moveTo(-s, s * (o + 0.6)); g.bezierCurveTo(-s * 0.3, s * (o + 0.6), s * 0.1, s * (o - 0.7), s, s * (o - 0.5)); } g.stroke(); } else { g.arc(0, s * 0.3, s, Math.PI, 0); g.moveTo(0, s * 0.3); g.lineTo(s * 0.55, -s * 0.35); g.stroke(); }
+  if (type === 'job') { g.arc(0, -s * 0.5, s * 0.42, 0, 7); g.moveTo(-s * 0.75, s * 0.95); g.quadraticCurveTo(-s * 0.7, s * 0.05, 0, s * 0.05); g.quadraticCurveTo(s * 0.7, s * 0.05, s * 0.75, s * 0.95); g.fill(); } else if (type === 'crate') { g.rect(-s * 0.8, -s * 0.7, s * 1.6, s * 1.5); g.moveTo(-s * 0.8, -s * 0.7); g.lineTo(s * 0.8, s * 0.8); g.moveTo(s * 0.8, -s * 0.7); g.lineTo(-s * 0.8, s * 0.8); g.stroke(); } else if (type === 'drop') { g.fillRect(-s * 0.62, -s, s * 0.24, s * 2); g.moveTo(-s * 0.4, -s); g.lineTo(s * 0.9, -s * 0.45); g.lineTo(-s * 0.4, s * 0.15); g.fill(); } else if (type === 'stop') { g.arc(0, 0, s * 0.4, 0, 7); g.fill(); } else if (type === 'race') { for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) if ((i + j) % 2 === 0) g.rect(-s * 0.7 + i * s * 0.6, -s * 0.85 + j * s * 0.6, s * 0.6, s * 0.6); g.rect(-s * 0.95, -s * 0.95, s * 0.2, s * 2); g.fill(); } else if (type === 'stage') { g.moveTo(-s, s * 0.8); g.quadraticCurveTo(-s * 0.2, s * 0.9, 0, 0); g.quadraticCurveTo(s * 0.2, -s * 0.9, s, -s * 0.8); g.stroke(); g.beginPath(); g.arc(-s, s * 0.8, r * 0.17, 0, 7); g.arc(s, -s * 0.8, r * 0.17, 0, 7); g.fill(); } else if (type === 'champ') { g.moveTo(-s * 0.7, -s); g.lineTo(s * 0.7, -s); g.quadraticCurveTo(s * 0.7, s * 0.3, 0, s * 0.35); g.quadraticCurveTo(-s * 0.7, s * 0.3, -s * 0.7, -s); g.fill(); g.fillRect(-s * 0.13, s * 0.2, s * 0.26, s * 0.6); g.fillRect(-s * 0.55, s * 0.75, s * 1.1, s * 0.28); } else if (type === 'garage') { g.moveTo(-s, -s * 0.1); g.lineTo(0, -s); g.lineTo(s, -s * 0.1); g.lineTo(s, s * 0.9); g.lineTo(-s, s * 0.9); g.fill(); g.fillStyle = col; g.fillRect(-s * 0.6, s * 0.05, s * 1.2, s * 0.22); g.fillRect(-s * 0.6, s * 0.42, s * 1.2, s * 0.22); } else if (type === 'drift') { for (const o of [-0.45, 0.35]) { g.moveTo(-s, s * (o + 0.6)); g.bezierCurveTo(-s * 0.3, s * (o + 0.6), s * 0.1, s * (o - 0.7), s, s * (o - 0.5)); } g.stroke(); } else { g.arc(0, s * 0.3, s, Math.PI, 0); g.moveTo(0, s * 0.3); g.lineTo(s * 0.55, -s * 0.35); g.stroke(); }
   g.restore();
 }
 const pins = new Map();
-function pinTexture(type, col) {
-  if (pins.has(type)) return pins.get(type);
+export function pinTexture(type, col) {
+  if (pins.has(type + col)) return pins.get(type + col);
   const c = document.createElement('canvas');
   c.width = 128; c.height = 160;
   const g = c.getContext('2d');
@@ -659,6 +661,6 @@ function pinTexture(type, col) {
   drawIcon(g, type, 64, 62, 52, col);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
-  pins.set(type, t);
+  pins.set(type + col, t);
   return t;
 }
