@@ -1,4 +1,4 @@
-// The turntable behind the menus and in the garages.
+// The turntable behind the menus.
 import * as THREE from 'three';
 import { Sky } from './sky.js';
 import { CarModel } from './carmodel.js';

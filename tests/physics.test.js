@@ -1,10 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Car, SURFACE } from '../src/car.js';
-import { carSpec, CARS, EVENTS, CHAMPS, CAR } from '../src/data.js';
+import { carSpec, CARS, HIRE } from '../src/data.js';
 import { collideCars } from '../src/crash.js';
-import { TRACKS, TRACK, trackPath } from '../src/trackdefs.js';
-import { RaceSim } from '../src/racesim.js';
 
 const DT = 1 / 120;
 const flat = (type = 'asphalt') => ({ ground: (x, z, c, o) => Object.assign(o, { y: 0, type, gx: 0, gz: 0 }) });
@@ -14,8 +12,8 @@ const run = (car, sec, env, inp = {}) => {
 };
 const make = (id, v = 0) => { const c = new Car(carSpec(id)); c.place(0, 0, 0, 0, v); return c; };
 
-test('every car reaches its advertised top speed and no more', () => {
-  for (const c of CARS) {
+test('every vehicle reaches its advertised top speed and no more', () => {
+  for (const c of [...CARS, ...HIRE]) {
     const car = make(c.id);
     run(car, 70, flat(), { throttle: 1 });
     assert.ok(Math.abs(car.speed * 3.6 - c.top) < 4, `${c.id} ${car.speed * 3.6}`);
@@ -23,7 +21,7 @@ test('every car reaches its advertised top speed and no more', () => {
 });
 
 test('steering right turns right, and full lock at speed runs wide', () => {
-  const slow = make('retro62', 12), fast = make('retro62', 45);
+  const slow = make('taxi', 12), fast = make('taxi', 45);
   run(slow, 1, flat(), { steer: 1, throttle: 0.3 });
   assert.ok(slow.x < -1, 'right is -x when facing +z');
   run(fast, 1, flat(), { steer: 1, throttle: 0.3 });
@@ -33,7 +31,7 @@ test('steering right turns right, and full lock at speed runs wide', () => {
 });
 
 test('handbrake starts a drift, throttle and steering hold it, letting go straightens the car', () => {
-  for (const id of ['retro62', 'bruiser', 'kanji', 'falco']) {
+  for (const id of ['taxi', 'hatch', 'sedan']) {
     const car = make(id, 28);
     run(car, 0.55, flat(), { steer: -1, handbrake: true });
     assert.ok(car.slide > 0.9, `${id} slide ${car.slide}`);
@@ -45,16 +43,17 @@ test('handbrake starts a drift, throttle and steering hold it, letting go straig
   }
 });
 
-test('leaving the road costs speed and grip, less so in a rally car', () => {
+test('leaving the road costs speed, on every loose surface', () => {
   const top = (id, type) => { const c = make(id, 30); run(c, 40, flat(type), { throttle: 1 }); return c.speed / c.spec.vTop; };
-  assert.ok(top('vento', 'grass') < 0.65);
-  assert.ok(top('gravel', 'grass') > top('vento', 'grass') + 0.15);
-  assert.ok(top('fox', 'dirt') > top('kanji', 'dirt') + 0.03);
+  for (const id of ['taxi', 'truck']) {
+    const grass = top(id, 'grass'), dirt = top(id, 'dirt');
+    assert.ok(grass < 0.8 && dirt < 0.97 && dirt > grass, `${id}: grass ${grass}, dirt ${dirt}`);
+  }
 });
 
 test('a hit on the corner spins a car, momentum is conserved', () => {
-  const a = make('vento', 30), b = make('vento', 10);
-  b.x = 1.4; b.z = 4.35;
+  const a = make('hatch', 30), b = make('hatch', 10);
+  b.x = 1.4; b.z = 3.8;
   const before = a.vz * a.mass + b.vz * b.mass;
   const hit = collideCars(a, b);
   assert.ok(hit && hit.power > 0.5);
@@ -63,74 +62,11 @@ test('a hit on the corner spins a car, momentum is conserved', () => {
   assert.ok(b.vz > 12 && a.vz < 28);
 });
 
-test('tracks never cross themselves and all events point at real tracks and cars', () => {
-  assert.equal(TRACKS.filter((t) => !t.stage).length, 16);
-  assert.equal(TRACKS.filter((t) => t.stage).length, 4);
-  for (const t of TRACKS) {
-    const p = trackPath(t);
-    assert.ok(Math.abs(p.length - t.len) < 30, t.id);
-    for (let i = 0; i < p.n; i += 2) for (let j = i + 2; j < p.n; j += 2) {
-      let a = j - i;
-      if (p.closed) a = Math.min(a, p.n - a);
-      if (a * p.ds < 120) continue;
-      assert.ok(Math.hypot(p.X[i] - p.X[j], p.Z[i] - p.Z[j]) > t.width * 2 + 6, `${t.id} ${i} ${j}`);
-    }
-  }
-  assert.equal(EVENTS.length, 20);
-  for (const e of EVENTS) assert.ok(TRACK[e.track]);
-  for (const c of CHAMPS) for (const [t] of c.races) assert.ok(TRACK[t]);
-  assert.equal(CARS.length, 12);
-  assert.equal(CAR.retro62.price, 0);
-  assert.equal(CAR.apex.price, 60000);
-});
-
-const field = (n, over = {}) => Array.from({ length: n }, (_, i) => ({ spec: carSpec('vento'), name: 'AI' + i, skill: 0.93 + i * 0.008, ...over }));
-const finish = (sim, max = 600) => {
-  const contacts = { n: 0, resets: 0 };
-  while (sim.time < max && !sim.cars.every((c) => c.finished)) {
-    sim.update(1 / 60);
-    for (const e of sim.events) { if (e.type === 'contact') contacts.n++; if (e.type === 'reset') contacts.resets++; }
-    sim.events.length = 0;
-    for (const c of sim.cars) if (c.car.hits) c.car.hits = null;
-  }
-  return contacts;
-};
-
-test('a full field races cleanly on tight, fast, dirt and snow tracks', () => {
-  for (const [id, laps] of [['monte', 2], ['monza', 1], ['st-timber', 1], ['neon', 1], ['canyon', 1], ['st-summit', 1]]) {
-    const sim = new RaceSim({ track: TRACK[id], laps, entries: field(10) });
-    const c = finish(sim);
-    assert.ok(sim.cars.every((x) => x.finished), `${id}: all finish`);
-    assert.ok(c.resets <= 2, `${id}: ${c.resets} resets`);
-    const t = sim.cars.map((x) => x.finishTime);
-    assert.ok(Math.max(...t) - Math.min(...t) < 40, `${id}: spread ${Math.max(...t) - Math.min(...t)}`);
-  }
-});
-
-test('dynamic rivals stay close to slow and quick drivers alike', () => {
-  for (const skill of [0.82, 0.98]) {
-    const entries = field(8, { dynamic: true, skill: 0.95 });
-    entries[7] = { spec: carSpec('vento'), name: 'You', human: 0 };
-    const sim = new RaceSim({ track: TRACK.meadow, laps: 3, entries });
-    const you = sim.cars[7];
-    sim.autopilot(you);
-    you.driver.skill = skill;
-    let sum = 0, k = 0;
-    while (!you.finished && sim.time < 500) {
-      sim.update(1 / 60);
-      sim.events.length = 0;
-      if (sim.time > 40) { sum += Math.min(...sim.cars.slice(0, 7).map((c) => Math.abs(sim.gap(c, you)))); k++; }
-    }
-    assert.ok(you.finished);
-    assert.ok(sum / k < 2.5, `skill ${skill}: nearest rival ${(sum / k).toFixed(2)} s away`);
-  }
-});
-
 test('kerbs jolt the car instead of launching it, and every surface keeps it on the ground', () => {
   for (const type of Object.keys(SURFACE)) {
     // A 14 cm step up, later a 14 cm step down.
     const env = { ground: (x, z, c, o) => Object.assign(o, { y: z > 20 && z < 60 ? 0.14 : 0, gx: 0, gz: 0, type }) };
-    const c = new Car(carSpec('vento'));
+    const c = new Car(carSpec('hatch'));
     c.place(0, 0, 0, 0, 20);
     let gap = 0;
     for (let i = 0; i < 480; i++) { c.input.throttle = 0.6; c.step(1 / 120, env); gap = Math.max(gap, c.gap); }
@@ -141,7 +77,7 @@ test('kerbs jolt the car instead of launching it, and every surface keeps it on 
 
 test('a drop lands with an event and settles on the springs', () => {
   const env = { ground: (x, z, c, o) => Object.assign(o, { y: 0, gx: 0, gz: 0, type: 'asphalt' }) };
-  const c = new Car(carSpec('vento'));
+  const c = new Car(carSpec('hatch'));
   c.place(0, 1.5, 0, 0, 20);
   c.y = 1.5;
   for (let i = 0; i < 240; i++) c.step(1 / 120, env);
@@ -152,7 +88,7 @@ test('a drop lands with an event and settles on the springs', () => {
 test('the handbrake slows the car under power, a deep drift scrubs speed, opposite lock ends it gently', () => {
   const env = { ground: (x, z, c, o) => Object.assign(o, { y: 0, gx: 0, gz: 0, type: 'asphalt' }) };
   const run = (c, s, inp, f) => { Object.assign(c.input, { steer: 0, throttle: 0, brake: 0, handbrake: false }, inp); for (let i = 0; i < s * 120; i++) { c.step(1 / 120, env); f?.(c); } };
-  for (const id of ['retro62', 'vento', 'apex']) {
+  for (const id of ['taxi', 'hatch', 'sedan']) {
     const a = new Car(carSpec(id));
     a.place(0, 0, 0, 0, 25);
     run(a, 1.5, { throttle: 1, handbrake: true });

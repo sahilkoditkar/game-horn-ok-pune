@@ -33,12 +33,6 @@ export function rng(seed) {
   return f;
 }
 
-export function hashString(s) {
-  let h = 2166136261;
-  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
-  return h >>> 0;
-}
-
 function hash2(ix, iz) {
   let h = Math.imul(ix, 374761393) + Math.imul(iz, 668265263);
   h = Math.imul(h ^ (h >>> 13), 1274126177);
@@ -82,17 +76,3 @@ export function ridge(x, z, oct = 4) {
   }
   return s / n;
 }
-
-export function fmtTime(sec) {
-  if (sec == null || !isFinite(sec)) return '--:--.---';
-  const ms = Math.round(sec * 1000);
-  const m = Math.floor(ms / 60000);
-  const s = Math.floor((ms % 60000) / 1000);
-  return `${m}:${String(s).padStart(2, '0')}.${String(ms % 1000).padStart(3, '0')}`;
-}
-export const fmtInt = (n) => Math.round(n).toLocaleString('en-US');
-export const ordinal = (n) => {
-  const t = n % 100;
-  if (t > 10 && t < 14) return n + 'th';
-  return n + (['th', 'st', 'nd', 'rd'][n % 10] || 'th');
-};

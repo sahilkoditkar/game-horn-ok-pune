@@ -5,19 +5,16 @@ import { Terrain, ribbon, roadCols } from './terrain.js';
 import { Sky } from './sky.js';
 import { Scatter, Buildings, vertexMat, SOLID, SOFT, BOXES, WASH } from './scenery.js';
 import { Builder, rgb } from './geo.js';
-import { LOOK, regionDetail, regionColor, pickProp, roadMaterial, sea, waterMaterial } from './trackscene.js';
-import { VERGE } from './trackenv.js';
+import { LOOK, VERGE, regionDetail, regionColor, pickProp, roadMaterial, sea, waterMaterial } from './look.js';
 import { hitCircle, hitBox, bounceOff } from './crash.js';
-import { ROAD_U0, ROAD_U1, brandTexture, labelTexture, beamTexture } from './textures.js';
-import { rng, fbm, lerp, smoothstep, clamp } from './util.js';
-import { bakedCar, bakedMaterial } from './carmodel.js';
-import { CAR } from './data.js';
+import { ROAD_U0, ROAD_U1, brandTexture } from './textures.js';
+import { rng, fbm, lerp, smoothstep } from './util.js';
 
-const OFF = { city: 'grass', meadow: 'grass', forest: 'grass', desert: 'sand', alpine: 'snow', coast: 'sand' };
+const OFF = { city: 'grass', meadow: 'grass', forest: 'grass', desert: 'sand', alpine: 'grass', coast: 'sand' };
 const inCity = (x, z, m = 0) => W.cityDist(x, z) < m;
 const wet = {};
 
-export const MARK = { stop: '#98a2a8', job: '#ffc83d', drop: '#ff4b2b', race: '#ff4b2b', stage: '#ff8a1f', champ: '#ffc83d', garage: '#19c2b0', trap: '#4aa3ff', drift: '#c36bff', avg: '#4aa3ff' };
+export const MARK = { stop: '#98a2a8', job: '#ffc83d', drop: '#ff4b2b' };
 
 /** Grid of fixed obstacles. */
 class Colliders {
@@ -35,10 +32,8 @@ class Colliders {
 }
 
 export class World {
-  /** @param races false leaves out the race markers, speed traps and bonus boards */
-  constructor(engine, { races = true } = {}) {
+  constructor(engine) {
     this.engine = engine;
-    this.races = races;
     this.scene = new THREE.Scene();
     this.col = new Colliders();
     this.spin = [];
@@ -63,11 +58,10 @@ export class World {
     yield ['Laying 70 km of road', 0.5];
     this._roads();
     this._bridges();
-    yield [this.races ? 'Building Punawadi' : 'Building Pune', 0.62];
+    yield ['Building Pune', 0.62];
     this._city();
-    yield [this.races ? 'Opening the festival' : 'Opening the shops', 0.7];
+    yield ['Opening the shops', 0.7];
     this._landmarks();
-    this._places();
     yield ['Planting trees', 0.8];
     this._nature();
     yield ['Final checks', 0.96];
@@ -181,7 +175,7 @@ export class World {
   /** Give-way lines where a smaller road meets a bigger one, and clean tarmac where equals cross. */
   _junctions(graph) {
     const b = new Builder(), pads = {}, o = {}, p0 = {};
-    const plain = (r) => !['dirt', 'snow', 'sand', 'cobble'].includes(r.top);
+    const plain = (r) => !['dirt', 'sand', 'cobble'].includes(r.top);
     for (const n of graph.nodes) {
       const roads = [...new Set(n.edges.map((e) => e.road))];
       if (roads.length < 2) continue;
@@ -310,36 +304,8 @@ export class World {
     const s = this.solid, gy = (x, z) => this.height(x, z);
     for (const p of W.pads) this._slab(p.pts, 0.05, '#8f9193', '#a9aaa8');
     const local = (p, dx, dz) => [p.x + Math.cos(p.a) * dx + Math.sin(p.a) * dz, p.z - Math.sin(p.a) * dx + Math.cos(p.a) * dz];
-    for (const p of W.places) {
-      if (p.type !== 'garage') continue;
-      // `a` faces the road; the forecourt lies between the building and the road.
-      const a = Math.atan2(p.rx - p.x, p.rz - p.z), q = { x: p.x, z: p.z, a }, y = W.base(p.x, p.z);
-      const at = (dx, dz) => s.at(...((v) => [v[0], y, v[1]])(local(q, dx, dz)), a);
-      const hall = p.kind === 'dealer' ? ['#f4f1e8', '#7fa9b8', 26] : p.kind === 'hq' ? ['#ff4b2b', '#fff4e0', 30] : ['#2c3a48', '#ffc83d', 22];
-      const b = at(0, -22);
-      b.box(0, -2, 0, hall[2], 9, 13, p.kind === 'hq' ? '#fff4e0' : hall[0], { top: '#5a6066' });
-      b.box(0, 6.2, 6.6, hall[2] + 0.6, 1.9, 0.5, hall[0]);
-      const doors = p.kind === 'dealer' ? 4 : 3;
-      for (let i = 0; i < doors; i++) b.box((i - (doors - 1) / 2) * (hall[2] / doors), 0, 6.55, (hall[2] / doors) * 0.8, 4.6, 0.12, p.kind === 'dealer' ? '#9cc7d6' : '#39424b');
-      const [bx, bz] = local(q, 0, -22);
-      this._box(bx, bz, hall[2] / 2 + 0.3, 6.8, a);
-      const [sx, sz] = local(q, 0, -22 + 6.95);
-      this._panel(sx, y + 7.15, sz, a, hall[2] * 0.72, 1.7, labelTexture('g-' + p.id, p.name.toUpperCase(), hall[0], p.kind === 'dealer' ? '#ff4b2b' : p.kind === 'hq' ? '#fff4e0' : '#ffc83d', 1024, 96));
-      if (p.kind === 'dealer') ['falco', 'vento', 'strada'].forEach((id, i) => {
-        const [x, z] = local(q, (i - 1) * 8.5 + (i === 1 ? 0 : 0), i === 1 ? -11.5 : -8);
-        const m = new THREE.Mesh(bakedCar(CAR[id], CAR[id].color, { wheels: true, tails: true }), bakedMaterial());
-        m.position.set(x, y + 0.36, z);
-        m.rotation.y = a + 0.5;
-        m.castShadow = true;
-        this.scene.add(m);
-        s.at(x, y, z).cyl(0, 0, 0, 3.1, 3, 0.36, 20, '#f4f1e8');
-        this._circle(x, z, 2.6);
-      });
-      if (p.kind === 'tuning') { at(-12, -10).box(0, 0, 0, 2.4, 2.4, 5.8, '#d8372a'); const [cx, cz] = local(q, -12, -10); this._box(cx, cz, 1.2, 2.9, a); for (let i = 0; i < 4; i++) at(10 + (i % 2) * 0.8, -12 + (i >> 1) * 0.9).cyl(0, 0, 0, 0.36, 0.36, 1.1, 10, '#1f2124'); }
-    }
-
-    // The festival ground behind the HQ.
-    const hq = W.HQ, a = Math.atan2(hq.rx - hq.x, hq.rz - hq.z), q = { x: hq.x, z: hq.z, a };
+    // The fairground.
+    const hq = W.FAIR, a = Math.atan2(hq.rx - hq.x, hq.rz - hq.z), q = { x: hq.x, z: hq.z, a };
     const cols = ['#ff4b2b', '#ffc83d', '#19c2b0', '#fff4e0', '#3a56c5'];
     [[-34, -20], [-40, -36], [34, -22], [42, -38], [-28, -48], [26, -52]].forEach(([dx, dz], i) => {
       const [x, z] = local(q, dx, dz), y = gy(x, z);
@@ -409,65 +375,6 @@ export class World {
     }
   }
 
-  _places() {
-    this.marks = [];
-    const beam = beamTexture();
-    for (const p of this.races ? W.places : []) {
-      const col = MARK[p.type], road = W.ROAD[p.road].path;
-      p.y = this.height(p.x, p.z);
-      if (['race', 'stage', 'champ', 'garage'].includes(p.type)) {
-        const g = new THREE.Group(), r = p.r;
-        const mat = new THREE.MeshBasicMaterial({ color: col, map: beam, transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
-        const cyl = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 5, 36, 1, true).translate(0, 2.5, 0), mat);
-        const uv = cyl.geometry.attributes.uv;
-        for (let i = 0; i < uv.count; i++) uv.setY(i, 1 - uv.getY(i));
-        const ring = new THREE.Mesh(new THREE.RingGeometry(r - 0.55, r, 44).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.95, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -20 }));
-        ring.position.y = 0.16;
-        const pin = this._sprite(pinTexture(p.type, col), 4.6, 5.75);
-        pin.position.y = 8.6;
-        g.add(cyl, ring, pin);
-        g.position.set(p.x, p.y, p.z);
-        this.scene.add(g);
-        this.marks.push({ g, p, pin, cyl });
-      } else {
-        const post = (s, lat, tag) => {
-          const q = road.point(s, lat, {}), y = W.base(q.x, q.z), h = q.h;
-          if (W.index.near(q.x, q.z).edge < 1) return; // another road runs here
-          this.solid.at(q.x, y, q.z, h).box(0, -1, 0, 0.28, 4.6, 0.28, '#e8ebec');
-          this.solid.box(0, 0, 0, 0.8, 0.9, 0.8, col);
-          if (tag) this._panel(q.x, y + 4.3, q.z, h + Math.PI, 2.6, 1.5, labelTexture(`${p.type}-${tag}`, tag, col, '#ffffff', 256, 148), true);
-          this._circle(q.x, q.z, 0.35);
-        };
-        const e = road.hw + 1.6, tag = p.type === 'trap' ? 'SPEED' : p.type === 'drift' ? 'DRIFT' : 'AVG';
-        const line = (s) => {
-          const q = road.at(s, {}), m = new THREE.Mesh(new THREE.PlaneGeometry(road.width - 0.4, 1.1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.85, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -24, depthWrite: false }));
-          m.position.set(q.x, W.base(q.x, q.z) + 0.1, q.z);
-          const b = W.base, gy = (b(q.x + q.tx, q.z + q.tz) - b(q.x - q.tx, q.z - q.tz)) / 2;
-          m.rotation.order = 'YXZ';
-          m.rotation.set(-Math.atan(gy), q.h, 0);
-          this.scene.add(m);
-        };
-        for (const s of p.type === 'trap' ? [p.s] : [p.s, p.s + p.len]) { post(s, e, tag); post(s, -e, tag); line(s); }
-      }
-    }
-    // Bonus boards.
-    this.boards = (this.races ? W.boards : []).map((b, i) => {
-      const y = this.height(b.x, b.z), g = new THREE.Group();
-      const f = new Builder();
-      f.box(0, 0.55, 0, 3.5, 2.4, 0.12, '#ffc83d').box(-1.3, -0.4, 0, 0.14, 1, 0.14, '#7b5a3b').box(1.3, -0.4, 0, 0.14, 1, 0.14, '#7b5a3b');
-      const m = new THREE.Mesh(f.geometry(), vertexMat());
-      m.castShadow = true;
-      const t = new THREE.MeshBasicMaterial({ map: labelTexture('bonus', '+60 XP', '#17191f', '#ffc83d', 256, 176) });
-      const p1 = new THREE.Mesh(new THREE.PlaneGeometry(3.3, 2.2), t), p2 = p1.clone();
-      p1.position.set(0, 1.75, 0.07); p2.position.set(0, 1.75, -0.07); p2.rotation.y = Math.PI;
-      g.add(m, p1, p2);
-      g.position.set(b.x, y, b.z);
-      g.rotation.y = b.h;
-      this.scene.add(g);
-      return { ...b, y, g, i };
-    });
-  }
-
   _nature() {
     const R = rng(31), sc = (this.scatter = new Scatter(384)), t = this.terrain, dens = this.engine.q.density;
     const clear = (x, z, m) => !W.clearings.some((c) => (c.x - x) ** 2 + (c.z - z) ** 2 < (c.r + m) ** 2);
@@ -485,7 +392,7 @@ export class World {
         if (cl < 0.12 || R() < 0.45) continue;
         const lat = side * (p.hw + R.range(13, 22)), x = p.X[i] + p.TZ[i] * lat, z = p.Z[i] - p.TX[i] * lat, reg = W.regionAt(x, z);
         if (W.index.near(x, z).edge < 11 || !clear(x, z, 10) || t.slope(x, z) > 0.22 || inCity(x, z, 14) || W.inland(x, z) < 60 || W.waterAt(x, z, wet).edge < 15) continue;
-        const kind = reg === 'desert' ? 'adobe' : reg === 'alpine' ? 'chalet' : reg === 'forest' ? 'cabin' : R() < 0.16 ? 'barn' : R.pick(['houseA', 'houseB', 'houseC']);
+        const kind = reg === 'desert' ? 'adobe' : reg === 'forest' ? 'cabin' : R() < 0.16 ? 'barn' : R.pick(['houseA', 'houseB', 'houseC']);
         const h = Math.atan2(p.X[i] - x, p.Z[i] - z), [hx, hz] = BOXES[kind];
         if (this.homes?.some((q) => Math.hypot(q[0] - x, q[1] - z) < 20)) continue;
         (this.homes ||= []).push([x, z]);
@@ -622,15 +529,6 @@ export class World {
     this.scatter.update(cam.x, cam.z, q.veg);
     const far = q.far * 0.62;
     for (const m of this.pieces) { const c = m.geometry.boundingSphere.center; m.visible = Math.hypot(c.x - cam.x, c.z - cam.z) < far; }
-    for (const m of this.marks) {
-      const d = Math.hypot(m.p.x - cam.x, m.p.z - cam.z);
-      m.g.visible = d < 750;
-      if (!m.g.visible) continue;
-      m.pin.position.y = 8.6 + Math.sin(t * 2 + m.p.x) * 0.35;
-      m.pin.scale.set(4.6, 5.75, 1).multiplyScalar(clamp(d / 130, 1, 2.6));
-      m.cyl.material.opacity = 0.42 + 0.2 * Math.sin(t * 3 + m.p.z);
-    }
-    for (const b of this.boards) b.g.visible = !b.gone && Math.abs(b.x - cam.x) + Math.abs(b.z - cam.z) < 700;
     for (const [m, w] of this.spin) m.rotation.z += w * dt;
     this.water.userData.uT.value = t;
     this.sea.position.x = cam.x; this.sea.position.z = cam.z;
@@ -646,7 +544,7 @@ export function drawIcon(g, type, x, y, r, col, ink = '#17191f') {
   g.fillStyle = ink; g.strokeStyle = ink; g.lineWidth = r * 0.17; g.lineCap = g.lineJoin = 'round';
   const s = r * 0.55;
   g.beginPath();
-  if (type === 'job') { g.arc(0, -s * 0.5, s * 0.42, 0, 7); g.moveTo(-s * 0.75, s * 0.95); g.quadraticCurveTo(-s * 0.7, s * 0.05, 0, s * 0.05); g.quadraticCurveTo(s * 0.7, s * 0.05, s * 0.75, s * 0.95); g.fill(); } else if (type === 'crate') { g.rect(-s * 0.8, -s * 0.7, s * 1.6, s * 1.5); g.moveTo(-s * 0.8, -s * 0.7); g.lineTo(s * 0.8, s * 0.8); g.moveTo(s * 0.8, -s * 0.7); g.lineTo(-s * 0.8, s * 0.8); g.stroke(); } else if (type === 'drop') { g.fillRect(-s * 0.62, -s, s * 0.24, s * 2); g.moveTo(-s * 0.4, -s); g.lineTo(s * 0.9, -s * 0.45); g.lineTo(-s * 0.4, s * 0.15); g.fill(); } else if (type === 'stop') { g.arc(0, 0, s * 0.4, 0, 7); g.fill(); } else if (type === 'race') { for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) if ((i + j) % 2 === 0) g.rect(-s * 0.7 + i * s * 0.6, -s * 0.85 + j * s * 0.6, s * 0.6, s * 0.6); g.rect(-s * 0.95, -s * 0.95, s * 0.2, s * 2); g.fill(); } else if (type === 'stage') { g.moveTo(-s, s * 0.8); g.quadraticCurveTo(-s * 0.2, s * 0.9, 0, 0); g.quadraticCurveTo(s * 0.2, -s * 0.9, s, -s * 0.8); g.stroke(); g.beginPath(); g.arc(-s, s * 0.8, r * 0.17, 0, 7); g.arc(s, -s * 0.8, r * 0.17, 0, 7); g.fill(); } else if (type === 'champ') { g.moveTo(-s * 0.7, -s); g.lineTo(s * 0.7, -s); g.quadraticCurveTo(s * 0.7, s * 0.3, 0, s * 0.35); g.quadraticCurveTo(-s * 0.7, s * 0.3, -s * 0.7, -s); g.fill(); g.fillRect(-s * 0.13, s * 0.2, s * 0.26, s * 0.6); g.fillRect(-s * 0.55, s * 0.75, s * 1.1, s * 0.28); } else if (type === 'garage') { g.moveTo(-s, -s * 0.1); g.lineTo(0, -s); g.lineTo(s, -s * 0.1); g.lineTo(s, s * 0.9); g.lineTo(-s, s * 0.9); g.fill(); g.fillStyle = col; g.fillRect(-s * 0.6, s * 0.05, s * 1.2, s * 0.22); g.fillRect(-s * 0.6, s * 0.42, s * 1.2, s * 0.22); } else if (type === 'drift') { for (const o of [-0.45, 0.35]) { g.moveTo(-s, s * (o + 0.6)); g.bezierCurveTo(-s * 0.3, s * (o + 0.6), s * 0.1, s * (o - 0.7), s, s * (o - 0.5)); } g.stroke(); } else { g.arc(0, s * 0.3, s, Math.PI, 0); g.moveTo(0, s * 0.3); g.lineTo(s * 0.55, -s * 0.35); g.stroke(); }
+  if (type === 'job') { g.arc(0, -s * 0.5, s * 0.42, 0, 7); g.moveTo(-s * 0.75, s * 0.95); g.quadraticCurveTo(-s * 0.7, s * 0.05, 0, s * 0.05); g.quadraticCurveTo(s * 0.7, s * 0.05, s * 0.75, s * 0.95); g.fill(); } else if (type === 'crate') { g.rect(-s * 0.8, -s * 0.7, s * 1.6, s * 1.5); g.moveTo(-s * 0.8, -s * 0.7); g.lineTo(s * 0.8, s * 0.8); g.moveTo(s * 0.8, -s * 0.7); g.lineTo(-s * 0.8, s * 0.8); g.stroke(); } else if (type === 'drop') { g.fillRect(-s * 0.62, -s, s * 0.24, s * 2); g.moveTo(-s * 0.4, -s); g.lineTo(s * 0.9, -s * 0.45); g.lineTo(-s * 0.4, s * 0.15); g.fill(); } else if (type === 'stop') { g.arc(0, 0, s * 0.4, 0, 7); g.fill(); }
   g.restore();
 }
 const pins = new Map();

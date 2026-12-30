@@ -30,9 +30,7 @@ export class TouchControls {
     root.addEventListener('touchmove', (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false });
   }
 
-  /** @param {{world:boolean}} opts */
-  show(opts = {}) {
-    this.opts = opts;
+  show() {
     this.active = true;
     this.root.hidden = false;
     document.body.classList.add('touch-on');
@@ -64,8 +62,8 @@ export class TouchControls {
     }[L];
     this.root.className = `touch t-${L}${auto ? ' auto' : ''}`;
     this.root.innerHTML = `${left}
-      <div class="pedals">${this.opts.horn ? '<button class="pedal horn tap" data-act="horn"><b>HORN</b></button>' : '<div class="pedal drift" data-hold="hand"><b>DRIFT</b></div>'}<div class="pedal brake" data-hold="brake"><i></i><b>BRAKE</b></div>${gas}</div>
-      <div class="touch-top"><button class="tap" data-act="pause" aria-label="Pause">${icon('pause')}</button>${this.opts.world ? `<button class="tap" data-act="map" aria-label="Map">${icon('map')}</button>` : ''}<button class="tap" data-act="camera" aria-label="Camera">${icon('camera')}</button><button class="tap" data-act="reset" aria-label="Reset car">${icon('reset')}</button></div>`;
+      <div class="pedals"><button class="pedal horn tap" data-act="horn"><b>HORN</b></button><div class="pedal brake" data-hold="brake"><i></i><b>BRAKE</b></div>${gas}</div>
+      <div class="touch-top"><button class="tap" data-act="pause" aria-label="Pause">${icon('pause')}</button><button class="tap" data-act="map" aria-label="Map">${icon('map')}</button><button class="tap" data-act="camera" aria-label="Camera">${icon('camera')}</button><button class="tap" data-act="reset" aria-label="Reset car">${icon('reset')}</button></div>`;
     this.hold = { left: 0, right: 0 };
     for (const el of this.root.querySelectorAll('[data-hold]')) this._hold(el, el.dataset.hold);
     for (const el of this.root.querySelectorAll('[data-act]')) el.addEventListener('click', () => this.input.emit(el.dataset.act));

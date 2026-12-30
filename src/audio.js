@@ -65,14 +65,12 @@ class Audio {
     else if (kind === 'no') { this.tone(170, 0.12, { type: 'square', vol: 0.12 }); this.tone(140, 0.16, { type: 'square', vol: 0.12, at: 0.1 }); }
     else if (kind === 'buy') [523, 659, 784, 1046].forEach((f, i) => this.tone(f, 0.16, { type: 'triangle', vol: 0.2, at: i * 0.06 }));
   }
-  count(n) { this.tone(n > 0 ? 392 : 784, n > 0 ? 0.22 : 0.6, { type: 'square', vol: 0.16 }); this.tone(n > 0 ? 196 : 392, n > 0 ? 0.22 : 0.6, { type: 'triangle', vol: 0.25 }); }
   chime(big = false) { (big ? [523, 659, 784, 1046, 1318] : [784, 1046]).forEach((f, i) => { this.tone(f, big ? 0.4 : 0.22, { type: 'triangle', vol: 0.22, at: i * 0.08 }); }); }
   crash(p) { this.burst(0.18 + p * 0.35, 900 + p * 1800, { vol: 0.25 + p * 0.6, to: 120 }); this.tone(90, 0.2, { type: 'sine', vol: 0.4 * p, to: 40 }); if (p > 0.35) this.burst(0.3, 4200, { type: 'bandpass', q: 3, vol: 0.12 * p, at: 0.02 }); }
   smash() { this.burst(0.3, 2600, { vol: 0.5, to: 300 }); this.tone(260, 0.12, { type: 'square', vol: 0.12, to: 90 }); }
   shift(p) { this.burst(0.07, 1500, { type: 'bandpass', q: 1.5, vol: 0.1 + 0.1 * p, to: 500 }); this.tone(120, 0.08, { type: 'triangle', vol: 0.14 * p, to: 70 }); }
   land(p) { this.burst(0.2, 300, { vol: 0.5 * p, to: 80 }); }
   whoosh() { this.burst(0.35, 700, { type: 'bandpass', q: 1.2, vol: 0.3, to: 2400 }); }
-  horn() { this.tone(392, 0.4, { type: 'sawtooth', vol: 0.1 }); this.tone(494, 0.4, { type: 'sawtooth', vol: 0.1 }); }
 
   /** The taxi's beep-beep, or the truck's musical horn. */
   honk(truck) {
@@ -130,7 +128,7 @@ class Audio {
   }
   quiet() { for (const e of this.engines) e.quiet(); }
 
-  // --- music: a small sequencer with three moods ---
+  // --- music: a small sequencer with two moods ---
   music(mood) {
     if (this.mood === mood) return;
     this.mood = mood;
@@ -138,8 +136,6 @@ class Audio {
     if (!mood) return;
     const S = {
       menu: { bpm: 98, prog: [[0, 7, 10, 14], [-4, 3, 8, 12], [-2, 5, 10, 14], [-5, 2, 7, 10]], root: 57, drums: 0.5 },
-      world: { bpm: 112, prog: [[0, 7, 12, 16], [-3, 4, 9, 12], [5, 9, 12, 17], [-5, 2, 7, 11]], root: 55, drums: 0.7 },
-      race: { bpm: 138, prog: [[0, 7, 12, 15], [0, 7, 10, 15], [-4, 3, 8, 12], [-2, 5, 10, 14]], root: 52, drums: 1 },
       hire: { bpm: 104, prog: [[0, 7, 12, 16], [0, 5, 9, 12], [-2, 5, 10, 14], [0, 7, 12, 19]], root: 55, drums: 0.35, dhol: true },
     }[mood];
     let step = 0, next = 0;
@@ -151,7 +147,7 @@ class Audio {
       if (next < c.currentTime) next = c.currentTime + 0.05;
       while (next < c.currentTime + 0.25) {
         const at = next - c.currentTime, bar = Math.floor(step / 16), i = step % 16, ch = S.prog[bar % 4], sec = Math.floor(bar / 8) % 2, B = this.musicBus;
-        if (i % 4 === 0 || (mood === 'race' && i % 2 === 0)) this.tone(hz(S.root + ch[0] - 12), d * 1.7, { type: 'sawtooth', vol: 0.16, at, bus: B });
+        if (i % 4 === 0) this.tone(hz(S.root + ch[0] - 12), d * 1.7, { type: 'sawtooth', vol: 0.16, at, bus: B });
         if (i % 2 === 0 || sec) this.tone(hz(S.root + ch[arp[i % 8]] + 12), d * 1.5, { type: 'triangle', vol: 0.12, at, bus: B });
         if (i === 0) for (const n of ch) this.tone(hz(S.root + n), d * 15, { type: 'triangle', vol: 0.05, at, bus: B });
         if (sec && [0, 3, 6, 10, 12].includes(i)) this.tone(hz(S.root + ch[(i + bar) % 4] + 24), d * 2.4, { type: 'square', vol: 0.035, at, bus: B });

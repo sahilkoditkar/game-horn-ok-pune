@@ -1,4 +1,4 @@
-// What race mode and the open world share for a car someone is driving: model, camera, sound, effects.
+// The vehicle the player is driving: model, camera, sound, effects.
 import * as THREE from 'three';
 import { CarModel } from './carmodel.js';
 import { CameraRig, CAMERAS } from './camera.js';
@@ -28,12 +28,11 @@ export function brakeAssist(car, inp, path, s, dir = 1) {
   if (over > 0) { inp.throttle = Math.min(inp.throttle, over > 1.2 ? 0 : 0.35); inp.brake = Math.max(inp.brake, clamp((over - 0.8) / 4.5, 0, 0.95)); }
 }
 
-const ROUGH = { cobble: 0.16, dirt: 0.12, packed: 0.08, hardsand: 0.1, grass: 0.18, sand: 0.18, snow: 0.14 };
+const ROUGH = { cobble: 0.16, dirt: 0.12, hardsand: 0.1, grass: 0.18, sand: 0.18 };
 
 export class PlayerView {
-  constructor(app, scene, car, { color, player = 0, night = false }) {
-    this.app = app; this.car = car; this.player = player; this.scene = scene;
-    this.night = night;
+  constructor(app, scene, car, { color }) {
+    this.app = app; this.car = car; this.scene = scene;
     this.dress(color);
     this.rig = new CameraRig(save.settings.camera);
     this.pose = {};
@@ -44,7 +43,7 @@ export class PlayerView {
 
   dress(color) {
     this.model?.dispose();
-    this.model = new CarModel(this.car.spec.car, color, { lights: this.night });
+    this.model = new CarModel(this.car.spec.car, color);
     this.scene.add(this.model.root);
   }
 
@@ -61,9 +60,9 @@ export class PlayerView {
     hud?.toast(CAMERAS[this.rig.mode] + ' camera');
   }
 
-  /** Copies this player's controls into the car. */
+  /** Copies the controls into the car. */
   control(path, s, dir) {
-    const i = this.app.input.read(this.player, this.input), c = this.car.input;
+    const i = this.app.input.read(this.input), c = this.car.input;
     c.steer = i.steer; c.throttle = i.throttle; c.brake = i.brake; c.handbrake = i.handbrake;
     const on = save.settings.assist ?? this.app.touchy;
     if (on && path) brakeAssist(this.car, c, path, s, dir);
@@ -86,7 +85,7 @@ export class PlayerView {
     this._feel();
     if (!car.hits) return;
     for (const h of car.hits) {
-      if (h.type === 'wall') { audio.crash(h.power); this.rig.kick(h.power); this.app.input.rumble(this.player, h.power, 160); fx.particles.sparks(h.x, car.y, h.z, Math.round(4 + h.power * 14), car.vx, car.vz); } else if (h.type === 'land') { audio.land(h.power); this.rig.kick(h.power * 0.6); this.app.input.rumble(this.player, h.power * 0.7, 120); } else if (h.type === 'shift' && this.engine) { audio.shift(clamp(car.input.throttle, 0, 1)); this.app.input.rumble(this.player, 0.12, 40); }
+      if (h.type === 'wall') { audio.crash(h.power); this.rig.kick(h.power); this.app.input.rumble(h.power, 160); fx.particles.sparks(h.x, car.y, h.z, Math.round(4 + h.power * 14), car.vx, car.vz); } else if (h.type === 'land') { audio.land(h.power); this.rig.kick(h.power * 0.6); this.app.input.rumble(h.power * 0.7, 120); } else if (h.type === 'shift' && this.engine) { audio.shift(clamp(car.input.throttle, 0, 1)); this.app.input.rumble(0.12, 40); }
     }
     car.hits = null;
   }
@@ -99,14 +98,14 @@ export class PlayerView {
     const p = Math.max(slide, car.surface === 'kerb' ? 0.4 : ROUGH[car.surface] ? ROUGH[car.surface] * f : 0);
     if (p < 0.05 || (this.app.touch.active && p < 0.2)) return;
     this.nextFeel = now + 110;
-    this.app.input.rumble(this.player, p, 100);
+    this.app.input.rumble(p, 100);
   }
 
   draw(alpha, dt, fx, opts) {
     const { car } = this;
     car.pose(alpha, this.pose);
     this.model.set(car, this.pose);
-    carEffects(car, this.model, this.pose, fx, 'p' + this.player, dt);
+    carEffects(car, this.model, this.pose, fx, 'p', dt);
     if (car.scrape > 0) { car.scrape -= dt; if (Math.random() < 0.4) fx.particles.sparks(car.x, car.y, car.z, 2, car.vx, car.vz); }
     this.model.body.visible = this.rig.mode !== 2 || !!this.rig.orbit;
     this.rig.update(car, this.pose, dt, { back: this.input.back, ...opts });

@@ -174,5 +174,5 @@ export const PUNE_TRAFFIC = [
   { box: 'rickshaw', geo: rickshaw, len: 2.5, wid: 1.35, mass: 460, v: 0.86, w: 9 },
   ...[0, 1, 2, 3].map((i) => ({ box: 'scooter' + i, geo: () => scooter(i), len: 1.8, wid: 0.75, mass: 210, v: 0.95, w: 2.6 })),
   { box: 'bus', w: 2 }, { box: 'truck', w: 1.2 }, { box: 'van', w: 1.6 },
-  { id: 'pocket', w: 4 }, { id: 'vento', w: 1.6 }, { id: 'fox', w: 0.8 },
+  { id: 'hatch', w: 4 }, { id: 'sedan', w: 2.2 },
 ];

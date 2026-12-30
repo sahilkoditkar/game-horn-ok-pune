@@ -47,7 +47,7 @@ export class CameraRig {
     }
     if (this.mode === 2) {
       if (back) h = pose.h + Math.PI; else h = pose.h;
-      const s = Math.sin(h), c = Math.cos(h), up = car.spec.car.body === 'f1' ? 1.12 : car.spec.car.body === 'truck' ? 2 : 1.2;
+      const s = Math.sin(h), c = Math.cos(h), up = car.spec.car.body === 'truck' ? 2 : 1.2;
       const f = back ? -0.2 : car.spec.car.body === 'truck' ? 2.2 : 0.35;
       cam.position.set(pose.x + s * f + jx, pose.y + up + jy, pose.z + c * f);
       const gy = car.nx * s + car.nz * c;

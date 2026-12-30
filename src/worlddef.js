@@ -3,10 +3,9 @@
 // Its coast is the outline of Pune district at 1:32, its rivers are the district's rivers, and the city
 // fills the outline of the real one (see pune.js). x grows to the east, z to the south.
 import { Path } from './path.js';
-import { EVENTS, CHAMPS, TRAP_TARGETS, ZONE_TARGETS, DRIFT_TARGETS, REGIONS } from './data.js';
-import { TRACK } from './trackdefs.js';
+import { REGIONS } from './data.js';
 import * as PUNE from './pune.js';
-import { noise2, fbm, smoothstep, clamp, lerp, rng } from './util.js';
+import { noise2, fbm, smoothstep, clamp, lerp } from './util.js';
 
 export const HALF = 3264; // half the size of the square map
 export const CELL = 12;
@@ -265,7 +264,7 @@ const _rn = {}, _w = {};
 
 /*
  * kind     highway | coast | lane | street | dirt: how wide it is, and how it is used
- * top      snow | sand | cobble: what it is made of, where that is not the usual thing for its kind
+ * top      sand | cobble: what it is made of, where that is not the usual thing for its kind
  * snap     join the ends to the nearest point of another road
  */
 const ROADS = [
@@ -278,9 +277,9 @@ const ROADS = [
   { id: 'nashik', name: 'Nashik Highway', kind: 'highway', snap: true, pts: [[-1090, 110, 0], [-1170, -120, 160], [-1210, -330, 200], [-1190, -640, 200], [-1030, -930, 200], [-1000, -1290, 220], [-860, -1600, 200], [-540, -1800, 180], [-360, -2010, 0]] },
   { id: 'mumbai', name: 'Mumbai Expressway', kind: 'highway', snap: true, pts: [[-1660, 270, 0], [-1800, 60, 160], [-1930, -190, 180], [-2230, -330, 180], [-2540, -290, 180], [-2800, -330, 0]] },
   // Country lanes.
-  { id: 'horn', name: 'Horn Pass', kind: 'lane', top: 'snow', snap: true, pts: [[-990, -1420, 0], [-1170, -1510, 60], [-1190, -1640, 40], [-1420, -1620, 38], [-1450, -1720, 36], [-1220, -1780, 38], [-1240, -1890, 40], [-1500, -1870, 45], [-1580, -2000, 60], [-1440, -2110, 60], [-1500, -2300, 0]] },
+  { id: 'horn', name: 'Horn Pass', kind: 'lane', snap: true, pts: [[-990, -1420, 0], [-1170, -1510, 60], [-1190, -1640, 40], [-1420, -1620, 38], [-1450, -1720, 36], [-1220, -1780, 38], [-1240, -1890, 40], [-1500, -1870, 45], [-1580, -2000, 60], [-1440, -2110, 60], [-1500, -2300, 0]] },
   { id: 'bhima', name: 'Bhimashankar Road', kind: 'lane', snap: true, pts: [[-1190, -650, 0], [-1340, -800, 90], [-1430, -1010, 90], [-1640, -1090, 80], [-1730, -1330, 80], [-1960, -1380, 80], [-2060, -1250, 70], [-2220, -1310, 0]] },
-  { id: 'junnar', name: 'Junnar Road', kind: 'lane', top: 'snow', snap: true, pts: [[-760, -1690, 0], [-890, -1880, 100], [-840, -2070, 90], [-1060, -2190, 90], [-1140, -2360, 0]] },
+  { id: 'junnar', name: 'Junnar Road', kind: 'lane', snap: true, pts: [[-760, -1690, 0], [-890, -1880, 100], [-840, -2070, 90], [-1060, -2190, 90], [-1140, -2360, 0]] },
   { id: 'lonavala', name: 'Lonavala Road', kind: 'lane', snap: true, pts: [[-2060, -260, 0], [-2060, -470, 90], [-1890, -640, 90], [-2010, -840, 90], [-2220, -830, 80], [-2290, -1020, 80], [-2470, -960, 0]] },
   { id: 'mulshi', name: 'Mulshi Road', kind: 'lane', snap: true, pts: [[-1880, 480, 0], [-2080, 510, 90], [-2200, 400, 90], [-2330, 590, 90], [-2500, 720, 80], [-2690, 640, 0]] },
   { id: 'panshet', name: 'Panshet Road', kind: 'lane', snap: true, pts: [[-1960, 790, 0], [-2060, 1000, 100], [-2240, 1020, 90], [-2330, 1150, 80], [-2560, 1090, 0]] },
@@ -300,7 +299,7 @@ const ROADS = [
   // Dirt.
   { id: 'logging', name: 'Logging Trail', kind: 'dirt', snap: true, pts: [[-2000, 380, 0], [-2160, 250, 70], [-2330, 330, 70], [-2420, 160, 60], [-2300, 20, 60], [-2390, -130, 60], [-2330, -320, 0]] },
   { id: 'bear', name: 'Bear Trail', kind: 'dirt', snap: true, pts: [[-1900, -640, 0], [-1700, -720, 60], [-1610, -560, 60], [-1440, -640, 60], [-1390, -470, 60], [-1220, -480, 0]] },
-  { id: 'marmot', name: 'Marmot Trail', kind: 'dirt', top: 'snow', snap: true, pts: [[-1740, -1350, 0], [-1630, -1480, 60], [-1780, -1620, 60], [-1700, -1790, 60], [-1880, -1880, 60], [-1840, -2060, 0]] },
+  { id: 'marmot', name: 'Marmot Trail', kind: 'dirt', snap: true, pts: [[-1740, -1350, 0], [-1630, -1480, 60], [-1780, -1620, 60], [-1700, -1790, 60], [-1880, -1880, 60], [-1840, -2060, 0]] },
   { id: 'dust', name: 'Dust Trail', kind: 'dirt', snap: true, pts: [[720, 1500, 0], [900, 1660, 80], [1100, 1610, 80], [1260, 1770, 80], [1450, 1690, 70], [1680, 1750, 0]] },
   { id: 'salt', name: 'Salt Flat Trail', kind: 'dirt', top: 'sand', snap: true, pts: [[2130, 1560, 0], [2060, 1760, 70], [2180, 1900, 70], [2090, 2150, 0]] },
   { id: 'hedge', name: 'Hedge Trail', kind: 'dirt', snap: true, pts: [[-790, -640, 0], [-820, -820, 70], [-700, -900, 60], [-680, -1060, 0]] },
@@ -313,7 +312,7 @@ const ROADS = [
 ];
 
 /** What the wheels feel on each kind of road top; anything else is asphalt. */
-const TOP_SURFACE = { dirt: 'dirt', snow: 'packed', sand: 'hardsand', cobble: 'cobble' };
+const TOP_SURFACE = { dirt: 'dirt', sand: 'hardsand', cobble: 'cobble' };
 
 export const WIDTH = { highway: 16, coast: 11, lane: 8.5, street: 13, dirt: 7.5 };
 export const LIMIT = { highway: 28, coast: 23, lane: 17, street: 13, dirt: 11 }; // traffic speed, m/s
@@ -461,134 +460,33 @@ for (const r of roads) {
 
 // --- places --------------------------------------------------------------------------------------
 
-const used = [];
-/** Finds a clear roadside spot near (x, z), away from junctions and other places. */
-function roadside(x, z, { kinds = ['highway', 'coast', 'lane'], clear = 70, side = 1, out = 0, junction = 45, straight = 0.006 } = {}) {
+/** The fairground: a giant wheel and tents a little way off the road, east of the city. */
+export const FAIR = (() => {
   let best = null, score = Infinity;
   for (const r of roads) {
-    if (!kinds.includes(r.kind)) continue;
+    if (r.kind !== 'lane' && r.kind !== 'highway') continue;
     const p = r.path;
-    for (let i = p.closed ? 0 : 10; i < (p.closed ? p.n : p.n - 10); i += 2) {
-      const d = Math.hypot(p.X[i] - x, p.Z[i] - z);
-      if (d > 700 || d >= score || Math.abs(p.K[i]) > straight) continue;
-      if (used.some((u) => Math.hypot(u[0] - p.X[i], u[1] - p.Z[i]) < clear)) continue;
-      if (nearJunction(r, i, junction)) continue;
-      const lat = -side * (p.hw + out), px = p.X[i] + p.TZ[i] * lat, pz = p.Z[i] - p.TX[i] * lat;
-      if (out && index.near(px, pz).edge < out - 2) continue;
-      if (waterAt(p.X[i], p.Z[i], _w).edge < 34 + out || inland(px, pz) < 45) continue;
+    for (let i = 10; i < p.n - 10; i += 2) {
+      const d = Math.hypot(p.X[i] + 470, p.Z[i] - 500);
+      if (d >= score || Math.abs(p.K[i]) > 0.006) continue;
+      const lat = -(p.hw + 16), x = p.X[i] + p.TZ[i] * lat, z = p.Z[i] - p.TX[i] * lat;
+      if (nearJunction(r, i, 45) || index.near(x, z).edge < 14 || waterAt(p.X[i], p.Z[i], _w).edge < 50) continue;
       score = d;
-      best = { road: r, i, s: i * p.ds, x: px, z: pz, h: Math.atan2(p.TX[i], p.TZ[i]), rx: p.X[i], rz: p.Z[i] };
+      best = { x, z, h: Math.atan2(p.TX[i], p.TZ[i]), rx: p.X[i], rz: p.Z[i], road: r.id, s: i * p.ds };
     }
   }
-  if (!best) throw new Error(`No roadside spot near ${x}, ${z}`);
-  used.push([best.rx, best.rz]);
   return best;
-}
-function nearJunction(road, i, dist) {
-  const p = road.path;
-  for (const r of roads) {
-    if (r === road) continue;
-    const q = r.path;
-    for (let j = 0; j < q.n; j += 3) if (Math.abs(q.X[j] - p.X[i]) < dist && Math.abs(q.Z[j] - p.Z[i]) < dist) return true;
-  }
-  return false;
-}
-
-export const places = [];
-const place = (o) => { places.push(o); return o; };
-
-// Garages. `door` is where you stop the car.
-const garage = (id, name, kind, x, z, opt = {}) => {
-  const g = roadside(x, z, { out: 16, clear: 110, kinds: ['lane', 'highway'], ...opt });
-  return place({ id, name, type: 'garage', kind, x: g.x, z: g.z, h: g.h, road: g.road.id, s: g.s, rx: g.rx, rz: g.rz, r: 9 });
-};
-export const HQ = garage('hq', 'Festival HQ', 'hq', -470, 500);
-export const DEALER = garage('dealer', 'Peacock Motors', 'dealer', -1190, -250, { kinds: ['highway'] });
-garage('tune1', 'Piston Broke Tuning', 'tuning', 40, 100, { kinds: ['highway'] });
-garage('tune2', 'Pinewood Performance', 'tuning', -1960, 700, { kinds: ['highway'] });
-
-for (const c of CHAMPS) {
-  const g = roadside(c.near[0], c.near[1], { out: 7, clear: 110 });
-  place({ id: 'ch-' + c.id, name: c.name, type: 'champ', champ: c.id, x: g.x, z: g.z, h: g.h, road: g.road.id, s: g.s, rx: g.rx, rz: g.rz, r: 8 });
-}
-for (const e of EVENTS) {
-  const t = TRACK[e.track], g = roadside(e.near[0], e.near[1], { out: 6, clear: 110, kinds: e.id === 'neon' ? ['street'] : ['highway', 'coast', 'lane'], junction: e.id === 'neon' ? 30 : 45 });
-  place({ id: 'ev-' + e.id, name: t.name, type: t.stage ? 'stage' : 'race', event: e.id, x: g.x, z: g.z, h: g.h, road: g.road.id, s: g.s, rx: g.rx, rz: g.rz, r: 7.5 });
-}
-
-// Skill challenges are placed by measuring the roads: traps on the straightest pieces, drift zones on
-// the twistiest, average-speed zones on long fast stretches.
-function windows(kinds, len, score) {
-  const out = [];
-  for (const r of roads) {
-    if (!kinds.includes(r.kind)) continue;
-    const p = r.path, n = Math.round(len / p.ds);
-    for (let i = p.closed ? 0 : 8; i < (p.closed ? p.n : p.n - n - 8); i += 6) out.push({ road: r, i, n, v: score(p, i, n) });
-  }
-  return out.sort((a, b) => b.v - a.v);
-}
-const midOf = (w) => { const p = w.road.path, m = p.wrapI(w.i + (w.n >> 1)); return [p.X[m], p.Z[m]]; };
-const turn = (p, i, n) => { let s = 0; for (let k = 0; k < n; k++) s += Math.abs(p.K[p.wrapI(i + k)]) * p.ds; return s; };
-function choose(list, count, apart, perRoad = 99) {
-  const got = [], by = {};
-  for (const w of list) {
-    if (got.length === count) break;
-    const [x, z] = midOf(w);
-    if ((by[w.road.id] || 0) >= perRoad || got.some((g) => Math.hypot(g.x - x, g.z - z) < apart)) continue;
-    by[w.road.id] = (by[w.road.id] || 0) + 1;
-    got.push({ ...w, x, z });
-  }
-  return got;
-}
-const TRAP_NAMES = ['Long Mile', 'Ghat Blast', 'Needle Eye', 'Sprinter', 'Red Line', 'Sea Breeze', 'Low Pass', 'Flat Out', 'Arrow', 'Last Gasp'];
-const regionName = (x, z) => REGIONS[regionAt(x, z)].name;
-[['highway', 4, 1500], ['coast', 3, 2000], ['lane', 2, 1500], ['street', 1, 100]].flatMap(([k, n, apart]) => choose(windows([k], 260, (p, i, m) => -turn(p, i, m) + 0.0001 * ((i * 37) % 11)), n, apart, k === 'lane' ? 1 : 99))
-  .forEach((w, i) => {
-    const p = w.road.path, j = p.wrapI(w.i + (w.n >> 1));
-    place({ id: 'trap' + i, name: TRAP_NAMES[i], type: 'trap', x: p.X[j], z: p.Z[j], h: Math.atan2(p.TX[j], p.TZ[j]), road: w.road.id, s: j * p.ds, targets: TRAP_TARGETS[w.road.kind].map((v) => (w.road.surface === 'asphalt' ? v : Math.round(v * 0.17) * 5)), unit: 'speed', area: regionName(w.x, w.z) });
-  });
-const zone = (type, id, name, w, targets, unit) => {
-  const p = w.road.path, e = p.wrapI(w.i + w.n);
-  place({ id, name, type, x: p.X[p.wrapI(w.i)], z: p.Z[p.wrapI(w.i)], x2: p.X[e], z2: p.Z[e], h: Math.atan2(p.TX[w.i], p.TZ[w.i]), road: w.road.id, s: w.i * p.ds, len: w.n * p.ds, targets, unit, area: regionName(w.x, w.z) });
-};
-const DRIFT_NAMES = ['Horn Hairpins', 'Snake Bend', 'Cobra Curl', 'Ghat Twist', 'Timber Sweep', 'Monsoon Slide', 'Dune Drift'];
-choose(windows(['lane'], 330, turn), 7, 380, 2).forEach((w, i) => zone('drift', 'drift' + i, DRIFT_NAMES[i], w, DRIFT_TARGETS, 'points'));
-const AVG_NAMES = ['Ring Run', 'Coast Run', 'Northern Run', 'Shoreline Run'];
-[['highway', 2, 1600], ['coast', 2, 2200]].flatMap(([k, n, apart]) => choose(windows([k], 1150, (p, i, m) => -Math.abs(turn(p, i, m) - 0.6)), n, apart).map((w) => [k, w]))
-  .forEach(([k, w], i) => zone('avg', 'avg' + i, AVG_NAMES[i], w, ZONE_TARGETS[k], 'speed'));
-
-export const placeById = Object.fromEntries(places.map((p) => [p.id, p]));
-
-/** 40 breakable boards, hidden a little way off the roads. */
-export const boards = (() => {
-  const R = rng(4242), out = [];
-  const pool = roads.filter((r) => r.kind !== 'street');
-  let guard = 0;
-  while (out.length < 40 && guard++ < 20000) {
-    const inCity = out.length >= 34;
-    let x, z, h;
-    if (inCity) {
-      const r = R.pick(roads.filter((q) => q.kind === 'street' && q.path.n > 40)), p = r.path, i = R.int(12, p.n - 12);
-      const lat = (R() < 0.5 ? 1 : -1) * (p.hw + 2.5);
-      x = p.X[i] + p.TZ[i] * lat; z = p.Z[i] - p.TX[i] * lat; h = Math.atan2(p.TX[i], p.TZ[i]) + 0.4;
-      if (index.near(x, z).edge < 2) continue;
-    } else {
-      const r = R.pick(pool), p = r.path, i = R.int(0, p.n - 1), lat = (R() < 0.5 ? 1 : -1) * (p.hw + R.range(9, 24));
-      x = p.X[i] + p.TZ[i] * lat; z = p.Z[i] - p.TX[i] * lat; h = Math.atan2(p.TX[i], p.TZ[i]) + R.range(-0.5, 0.5);
-      if (index.near(x, z).edge < 8) continue;
-    }
-    if (inland(x, z) < 60 || waterAt(x, z, _w).edge < 16 || places.some((q) => Math.hypot(q.x - x, q.z - z) < 45)) continue;
-    if (out.some((b) => Math.hypot(b.x - x, b.z - z) < (inCity ? 180 : 420))) continue;
-    out.push({ x, z, h });
-  }
-  return out;
 })();
 
-/** Paved ground beside the road: garage forecourts and lay-bys. `a` is the way it faces, `w` and `d` half its size. */
-export const pads = places.filter((p) => p.r).map((p) => {
-  if (p.type !== 'garage') return { x: p.x, z: p.z, a: p.h, w: 8.5, d: 10, garage: false };
+function nearJunction(road, i, dist) {
+  const p = road.path;
+  return roads.some((r) => r !== road && r.path.X.some((X, j) => Math.abs(X - p.X[i]) < dist && Math.abs(r.path.Z[j] - p.Z[i]) < dist));
+}
+
+/** Paved ground beside the road. `a` is the way it faces, `w` and `d` half its size. */
+export const pads = [FAIR].map((p) => {
   const a = Math.atan2(p.rx - p.x, p.rz - p.z);
-  return { x: p.x - Math.sin(a) * 3, z: p.z - Math.cos(a) * 3, a, w: p.kind === 'hq' ? 23 : 15, d: 15, garage: true };
+  return { x: p.x - Math.sin(a) * 3, z: p.z - Math.cos(a) * 3, a, w: 23, d: 15 };
 });
 const padCorner = (p, u, v) => [p.x + Math.cos(p.a) * u + Math.sin(p.a) * v, p.z - Math.sin(p.a) * u + Math.cos(p.a) * v];
 for (const p of pads) p.pts = [padCorner(p, -p.w, -p.d), padCorner(p, p.w, -p.d), padCorner(p, p.w, p.d), padCorner(p, -p.w, p.d)];
@@ -602,9 +500,5 @@ export function padAt(x, z, m = 0) {
   return null;
 }
 
-/** Lay-bys kept clear of trees and buildings. */
-export const clearings = [
-  ...places.filter((p) => p.type === 'garage').map((p) => ({ x: p.x, z: p.z, r: p.kind === 'hq' ? 75 : 34 })),
-  ...places.filter((p) => ['race', 'stage', 'champ'].includes(p.type)).map((p) => ({ x: p.x, z: p.z, r: 14 })),
-  ...boards.map((b) => ({ x: b.x, z: b.z, r: 7 })),
-];
+/** Ground kept clear of trees and houses. */
+export const clearings = [{ x: FAIR.x, z: FAIR.z, r: 75 }];

@@ -54,13 +54,11 @@ export const groundDetail = () => canvasTex('ground', 256, 256, (g, w, h) => {
  * Roads. The texture spans the full width (u) and repeats every 24 m along the road (v).
  */
 const ROAD = {
-  track: { base: '#54565b', edge: '#f1efe8', edgeW: 0.012, rubber: true },
   highway: { base: '#5a5b5f', edge: '#f1efe8', edgeW: 0.012, lanes: [[0.25, 'dash'], [0.49, 'line', '#e8b93a'], [0.51, 'line', '#e8b93a'], [0.75, 'dash']] },
   coast: { base: '#5e5d5c', edge: '#f1efe8', edgeW: 0.014, lanes: [[0.5, 'dash', '#e8b93a']] },
   lane: { base: '#66625c', edge: '#d8d2c2', edgeW: 0, lanes: [[0.5, 'dash']], worn: true },
   street: { base: '#4f5157', edge: '#d8d8d4', edgeW: 0, lanes: [[0.49, 'line', '#e8b93a'], [0.51, 'line', '#e8b93a']] },
   dirt: { dirt: true, base: '#a2805a' },
-  snow: { dirt: true, base: '#cfd9e0', rut: '92,116,136', chips: ['rgba(120,140,156,.3)', 'rgba(255,255,255,.7)'] },
   sand: { dirt: true, base: '#dcb87c', rut: '120,82,40', chips: ['rgba(140,98,52,.3)', 'rgba(255,232,186,.5)'] },
   cobble: { cobble: true, base: '#5d5650' },
   plain: { base: '#57585c', edgeW: 0 },
@@ -138,47 +136,7 @@ function paintRoad(g, w, h, o) {
   }
 }
 
-export const checker = () => canvasTex('checker', 256, 64, (g, w, h) => {
-  for (let i = 0; i < 16; i++) for (let j = 0; j < 4; j++) {
-    g.fillStyle = (i + j) % 2 ? '#111' : '#f4f1e8';
-    g.fillRect((i * w) / 16, (j * h) / 4, w / 16, h / 4);
-  }
-});
-
-export const kerbTexture = () => canvasTex('kerb', 16, 128, (g, w, h) => {
-  g.fillStyle = '#f0ece2'; g.fillRect(0, 0, w, h);
-  g.fillStyle = '#d23a2b'; g.fillRect(0, 0, w, h / 2);
-});
-
-export const chevronTexture = (a = '#d8372a', b = '#f4f1e8') => canvasTex('chev' + a + b, 128, 128, (g, w, h) => {
-  g.fillStyle = b; g.fillRect(0, 0, w, h);
-  g.fillStyle = a;
-  g.beginPath();
-  g.moveTo(20, 0); g.lineTo(70, 0); g.lineTo(118, 64); g.lineTo(70, 128); g.lineTo(20, 128); g.lineTo(68, 64);
-  g.fill();
-});
-
-export const wallTexture = (kind) => canvasTex('wall-' + kind, 256, 64, (g, w, h) => {
-  if (kind === 'city') {
-    g.fillStyle = '#d9d7d0'; g.fillRect(0, 0, w, h);
-    g.fillStyle = '#d8372a'; g.fillRect(0, 0, w / 2, 18);
-    g.fillStyle = '#f4f1e8'; g.fillRect(w / 2, 0, w / 2, 18);
-    speckle(g, w, h, 4, 900, 90, 200, 2, 0.25);
-    g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(0, 0, 2, h);
-  } else if (kind === 'wood') {
-    g.fillStyle = '#7b5a3b'; g.fillRect(0, 0, w, h);
-    g.fillStyle = '#5a4029';
-    for (const y of [0, 21, 42, 62]) g.fillRect(0, y, w, 3);
-    speckle(g, w, h, 6, 700, 40, 140, 6, 0.2);
-  } else {
-    const k = g.createLinearGradient(0, 0, 0, h);
-    for (const [t, c] of [[0, '#eceff0'], [0.18, '#aeb6ba'], [0.3, '#f3f5f5'], [0.48, '#8c959a'], [0.52, '#e6eaeb'], [0.7, '#a9b1b5'], [0.82, '#eff2f2'], [1, '#7d868b']]) k.addColorStop(t, c);
-    g.fillStyle = k; g.fillRect(0, 0, w, h);
-    g.fillStyle = 'rgba(60,66,70,.7)'; g.fillRect(0, 0, 5, h); g.fillRect(w / 2, 0, 5, h);
-  }
-});
-
-/** Building fronts: 8 x 8 windows per tile. The matching glow map lights some of them at night. */
+/** Building fronts: 8 x 8 windows per tile.  */
 const FACADES = [
   { wall: '#cfc4b2', win: '#46606f', w: 0.5, h: 0.6 },
   { wall: '#a9584a', win: '#38474f', w: 0.42, h: 0.58 },
@@ -198,33 +156,11 @@ export const facade = (i) => canvasTex('fac' + i, 256, 256, (g, w, h) => {
     g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(px, py, ww, 2);
   }
 });
-export const facadeGlow = (i) => canvasTex('glow' + i, 256, 256, (g, w, h) => {
-  const f = FACADES[i], R = rng(90 + i), c = w / 8;
-  g.fillStyle = '#000'; g.fillRect(0, 0, w, h);
-  for (let x = 0; x < 8; x++) for (let y = 0; y < 8; y++) {
-    if (R() > 0.42) continue;
-    const ww = c * f.w, wh = c * f.h;
-    g.fillStyle = R.pick(['#ffdf9e', '#ffc873', '#cfe6ff', '#ffe9c4', '#ffb35c']);
-    g.globalAlpha = R.range(0.35, 1);
-    g.fillRect(x * c + (c - ww) / 2, y * c + (c - wh) / 2, ww, wh);
-    g.globalAlpha = 1;
-  }
-});
 
-export const crowdTexture = () => canvasTex('crowd', 512, 128, (g, w, h) => {
-  g.fillStyle = '#39424e'; g.fillRect(0, 0, w, h);
-  const R = rng(77), cols = ['#d8372a', '#ffc83d', '#f4f1e8', '#19c2b0', '#3a56c5', '#e88b5a', '#8fbf5a', '#d96a9a'];
-  for (let row = 0; row < 8; row++) for (let i = 0; i < 74; i++) {
-    if (R() < 0.12) continue;
-    const x = i * 7 + R.range(0, 2), y = row * 16 + 5 + R.range(-1, 1);
-    g.fillStyle = R.pick(cols); g.fillRect(x, y + 4, 5, 7);
-    g.fillStyle = R.pick(['#e8b894', '#a8714d', '#f0cba8', '#6d4630']); g.fillRect(x + 1, y, 3, 4);
-  }
-});
 
-export const BRANDS = [
-  ['VOLTA', '#19c2b0', '#0f2a33'], ['KESTREL OIL', '#ffc83d', '#17191f'], ['Nimbus', '#f4f1e8', '#3a56c5'], ['TREADWELL', '#17191f', '#f4f1e8'],
-  ['PIPPA COLA', '#d8372a', '#fff4e0'], ['Orbit Tools', '#ff7a1a', '#17191f'], ['HORN OK PUNE', '#17191f', '#ffc83d'], ['Halcyon', '#2f7f86', '#fff4e0'],
+const BRANDS = [
+  ['KAKU MISAL', '#19c2b0', '#0f2a33'], ['SAHYADRI CHAI', '#ffc83d', '#17191f'], ['Deccan Queen', '#f4f1e8', '#3a56c5'], ['TAMBE TYRES', '#17191f', '#f4f1e8'],
+  ['KOKUM COLA', '#d8372a', '#fff4e0'], ['Bhau Tools', '#ff7a1a', '#17191f'], ['HORN OK PUNE', '#17191f', '#ffc83d'], ['Mango Bank', '#2f7f86', '#fff4e0'],
 ];
 export const brandTexture = (i) => canvasTex('brand' + i, 512, 128, (g, w, h) => {
   const [t, bg, fg] = BRANDS[i % BRANDS.length];
@@ -235,17 +171,6 @@ export const brandTexture = (i) => canvasTex('brand' + i, 512, 128, (g, w, h) =>
   g.textAlign = 'center'; g.textBaseline = 'middle';
   g.fillText(t, w / 2, h / 2 - 2, w - 40);
 });
-
-export function labelTexture(key, text, bg, fg, w = 256, h = 128) {
-  return canvasTex('label-' + key, w, h, (g) => {
-    g.fillStyle = bg; g.fillRect(0, 0, w, h);
-    g.strokeStyle = fg; g.lineWidth = 8; g.strokeRect(8, 8, w - 16, h - 16);
-    g.fillStyle = fg;
-    g.font = `italic 900 ${Math.round(h * 0.55)}px "Arial Narrow", Arial, sans-serif`;
-    g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText(text, w / 2, h / 2 + 4, w - 40);
-  });
-}
 
 export const puff = () => canvasTex('puff', 64, 64, (g, w) => {
   const k = g.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2);

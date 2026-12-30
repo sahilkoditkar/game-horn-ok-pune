@@ -1,4 +1,4 @@
-// Height-field ground shared by the island and the race tracks.
+// Height-field ground of the island.
 //
 // `base(x, z)` is a smooth surface that every road lies on, so roads meet at the same height wherever
 // they cross. Hills and rocks are added on top of it only away from the roads.

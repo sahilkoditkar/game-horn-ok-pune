@@ -1,4 +1,4 @@
-// A road or race-track centre line: a polygon with rounded corners, resampled at an even spacing.
+// A road centre line: a polygon with rounded corners, resampled at an even spacing.
 //
 // Conventions used everywhere in the game:
 //   heading h:   forward = (sin h, cos h) in (x, z); h grows when turning left

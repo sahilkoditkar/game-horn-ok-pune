@@ -7,6 +7,7 @@
 import { clamp, clamp01, lerp, approach, wrapAngle, damp, smoothstep } from './util.js';
 
 export const G = 9.81;
+export const STEP = 1 / 120; // seconds per physics step
 const FALL = 15; // a little heavier than real life so jumps feel planted
 const MAX_LOCK = 0.62;
 const PEAK_F = 0.115, PEAK_R = 0.1; // slip angle, in radians, at which each axle grips hardest
@@ -19,7 +20,7 @@ const tyre = (x) => { const a = Math.abs(x); return Math.sign(x) * (a < 1 ? a * 
 /** Small bumps, felt through the springs. */
 const bumps = (x, z) => Math.sin(x * 1.9 + z * 0.7) * 0.5 + Math.sin(z * 2.7 - x * 1.1) * 0.35 + Math.sin(x * 4.1 + z * 3.3) * 0.15;
 // How much each kind of car moves on its springs.
-const SOFT = { roadster: 1.15, hatch: 1.05, rally: 1.25, muscle: 1.45, coupe: 0.9, tuner: 0.75, gt: 0.9, super: 0.55, proto: 0.3, hyper: 0.5, f1: 0.22, taxi: 1.4, truck: 1.35 };
+const SOFT = { hatch: 1.05, taxi: 1.4, sedan: 1.4, truck: 1.35 };
 
 // grip: share of the tyre's grip, speed: share of top speed, loose: how readily the tail steps out,
 // rough: height of the bumps in metres
@@ -27,20 +28,17 @@ export const SURFACE = {
   asphalt: { grip: 1, speed: 1, loose: 0, dust: 0, rough: 0.0015 },
   kerb: { grip: 0.96, speed: 1, loose: 0, dust: 0, rumble: 1, rough: 0.022 },
   dirt: { grip: 0.78, speed: 0.88, loose: 0.3, dust: 1, rough: 0.02 },
-  packed: { grip: 0.66, speed: 0.9, loose: 0.42, dust: 0.8, rough: 0.012 },
   hardsand: { grip: 0.74, speed: 0.84, loose: 0.34, dust: 1, rough: 0.016 },
   cobble: { grip: 0.92, speed: 0.97, loose: 0, dust: 0, rumble: 0.35, rough: 0.009 },
   grass: { grip: 0.6, speed: 0.5, loose: 0.35, dust: 0.5, rumble: 0.5, rough: 0.026 },
   sand: { grip: 0.58, speed: 0.44, loose: 0.4, dust: 1, rumble: 0.4, rough: 0.026 },
   water: { grip: 0.62, speed: 0.24, loose: 0.2, dust: 0, rumble: 0.5, rough: 0.012 },
-  snow: { grip: 0.48, speed: 0.5, loose: 0.5, dust: 0.8, rumble: 0.3, rough: 0.022 },
 };
 
 export class Car {
   constructor(spec) {
     this.setSpec(spec);
     this.input = { throttle: 0, brake: 0, steer: 0, handbrake: false };
-    this.pace = 1; // power multiplier used by the AI pacing
     this.wheelH = [0, 0, 0, 0];
     this.g = { y: 0, type: 'asphalt', gx: 0, gz: 0 };
     this.place(0, 0, 0, 0);
@@ -142,7 +140,7 @@ export class Car {
       aLong = vf > -11 ? -5.5 * brake : 0;
       brake = 0;
     } else if (throttle > 0.01) {
-      const push = Math.min((this.pm * this.pace) / Math.max(4, av), muA * sp.awd * lerp(1, 0.9, this.slide));
+      const push = Math.min(this.pm / Math.max(4, av), muA * sp.awd * lerp(1, 0.9, this.slide));
       aLong = (vf < -0.5 ? muA * 0.8 : push) * throttle * (this.shiftT > 0 ? 0.35 : 1) * (inp.handbrake ? 0.12 : 1);
     } else if (av > 0.6) aLong = -Math.sign(vf) * (vf < 0 ? 2.4 : 1.3 + 0.014 * av); // engine braking
     const brk = Math.min(sp.brake * G * (sGrip * 0.9 + 0.1) * (1 + sp.aero * 0.8 * (v / 90) ** 2), muA * 1.08);
@@ -150,7 +148,7 @@ export class Car {
     if (inp.handbrake) aBrake = Math.max(aBrake, 0.5 * G * sGrip);
     const vTop = sp.vTop * sSpeed;
     // Extra drag off the road, limited so that running wide is a scrub and not a wall.
-    const cdOff = sSpeed < 1 ? this.pm / vTop ** 3 : this.cd * (1 / (this.pace > 1 ? this.pace : 1));
+    const cdOff = sSpeed < 1 ? this.pm / vTop ** 3 : this.cd;
     const aDrag = Math.min(this.roll0 + cdOff * vf * vf, this.cd * vf * vf + 7.5) * Math.sign(vf);
     // Slopes pull the car downhill (softened a little so climbs never stall a slow car).
     const slope = -G * 0.7 * (g.gx * fx + g.gz * fz);

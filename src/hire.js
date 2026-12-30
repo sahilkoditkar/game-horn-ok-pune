@@ -1,17 +1,14 @@
-// Horn OK Pune: driving a taxi or a truck for hire. Uses the island, the cars and the GPS of the open
-// world, and leaves the race career's save alone.
+// Horn OK Pune: driving a taxi or a truck for hire, on the streets of Pune and out into the country.
 import * as THREE from 'three';
 import { World, MARK, pinTexture } from './world.js';
 import * as W from './worlddef.js';
-import { RoadGraph } from './nav.js';
+import { RoadGraph, RouteGuide } from './nav.js';
 import { Traffic } from './traffic.js';
 import { PlayerView } from './player.js';
 import { Particles, Skids, Debris } from './fx.js';
 import { Hud } from './hud.js';
-import { Car } from './car.js';
+import { Car, STEP } from './car.js';
 import { CAR, carSpec, REGIONS } from './data.js';
-import { STEP } from './racesim.js';
-import { WorldMode, RouteLine } from './openworld.js';
 import { CityLife, personMesh, cargoMesh } from './citylife.js';
 import { PUNE_TRAFFIC, BED } from './vehicles.js';
 import { STOPS, STOP, JOBS, PEOPLE, CARGO, Trip, destination, jobTitle, jobColor, jobWants, jobHail } from './jobs.js';
@@ -25,7 +22,7 @@ export const rupees = (n) => `₹${Math.round(n).toLocaleString('en-IN')}`;
 export const VEHICLE = { people: 'taxi', cargo: 'truck' };
 const ROCKETS = ['#ff4b2b', '#ffc83d', '#4dabf7', '#69db7c', '#f783ac', '#fff4e0'];
 
-/** Money and best shifts, kept apart from the race career. */
+/** Money and best shifts. */
 export const book = (() => {
   const fresh = { cash: 0, shifts: 0, best: { people: 0, cargo: 0 }, stars: { people: 0, cargo: 0 } };
   let d = null;
@@ -58,18 +55,62 @@ class Ring {
   remove() { this.g.removeFromParent(); this.g.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); }); }
 }
 
-export class HireMode extends WorldMode {
+/** Arrows painted along the GPS route ahead of the car. */
+class RouteLine {
+  constructor(scene, max = 46) {
+    this.max = max;
+    const g = (this.g = new THREE.BufferGeometry());
+    this.pos = new THREE.BufferAttribute(new Float32Array(max * 18), 3).setUsage(THREE.DynamicDrawUsage);
+    this.col = new THREE.BufferAttribute(new Float32Array(max * 24), 4).setUsage(THREE.DynamicDrawUsage);
+    g.setAttribute('position', this.pos); g.setAttribute('color', this.col);
+    this.mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -10, polygonOffsetUnits: -30 }));
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 2;
+    this.mesh.visible = false;
+    scene.add(this.mesh);
+    this.c = new THREE.Color('#ff4b2b');
+  }
+  update(guide) {
+    this.mesh.visible = !!guide && save.settings.routeLine;
+    if (!this.mesh.visible) return;
+    const { pts, cum, length } = guide.route, P = this.pos.array, C = this.col.array, gap = 6, w = 1.25;
+    // Arrows sit at fixed distances along the route, so they do not swim as you drive.
+    let n = 0, i = guide.i;
+    for (let s = Math.ceil((guide.at + 7) / gap) * gap; n < this.max && s < length - 1; s += gap) {
+      while (i < cum.length - 2 && cum[i + 1] < s) i++;
+      const t = clamp((s - cum[i]) / Math.max(0.01, cum[i + 1] - cum[i]), 0, 1), a = pts[i], b = pts[i + 1] || a;
+      const x = a[0] + (b[0] - a[0]) * t, z = a[2] + (b[2] - a[2]) * t;
+      let fx = b[0] - a[0], fz = b[2] - a[2];
+      const L = Math.hypot(fx, fz) || 1; fx /= L; fz /= L;
+      const y = (q, r) => W.base(q, r) + 0.12, v = (f, l) => { const X = x + fx * f + fz * l, Z = z + fz * f - fx * l; return [X, y(X, Z), Z]; };
+      const tip = v(1.5, 0), notch = v(0.35, 0), l0 = v(-0.4, w), l1 = v(-1.55, w), r0 = v(-0.4, -w), r1 = v(-1.55, -w);
+      P.set([...tip, ...l0, ...l1, ...tip, ...l1, ...notch], n * 18);
+      const al = 0.85 * clamp((s - guide.at - 5) / 12, 0, 1) * clamp((this.max - n) / 14, 0, 1);
+      for (let k = 0; k < 6; k++) C.set([this.c.r, this.c.g, this.c.b, al], n * 24 + k * 4);
+      n++;
+      if (n >= this.max) break;
+      P.set([...tip, ...r1, ...r0, ...tip, ...notch, ...r1], n * 18);
+      for (let k = 0; k < 6; k++) C.set([this.c.r, this.c.g, this.c.b, al], n * 24 + k * 4);
+      n++;
+    }
+    this.g.setDrawRange(0, n * 6);
+    this.pos.needsUpdate = this.col.needsUpdate = true;
+  }
+}
+
+export class HireMode {
   constructor(app) {
-    super(app);
-    this.job = 'people'; this.hire = true;
-    this.ch = {}; // the race career's challenges, unused here
+    this.app = app;
+    this.job = 'people';
+    // With automatic acceleration, a touch on the controls sets off again after stopping in a ring.
+    document.addEventListener('pointerdown', (e) => { if (!e.target.closest?.('button')) this.parked = false; });
     this.offers = []; this.leaving = []; this.rockets = [];
     this.round = 0;
   }
 
   *load() {
     const { app } = this, q = app.engine.q, lv = app.engine.level;
-    this.world = new World(app.engine, { races: false });
+    this.world = new World(app.engine);
     for (const s of this.world.build()) yield s;
     this.scene = this.world.scene;
     yield ['Waking up the city', 0.97];
@@ -79,7 +120,7 @@ export class HireMode extends WorldMode {
     this.graph = new RoadGraph(W.roads);
     this.graph.uturn = 260;
     this.world._junctions(this.graph);
-    this.traffic = new Traffic(this.scene, this.graph, lv === 'low' ? 18 : lv === 'medium' ? 32 : 50, { kinds: PUNE_TRAFFIC, left: true, reach: 250 });
+    this.traffic = new Traffic(this.scene, this.graph, lv === 'low' ? 18 : lv === 'medium' ? 32 : 50, PUNE_TRAFFIC);
     this.line = new RouteLine(this.scene);
     this.car = new Car(carSpec(VEHICLE[this.job]));
     this.view = new PlayerView(app, this.scene, this.car, { color: CAR[VEHICLE[this.job]].color });
@@ -239,6 +280,11 @@ export class HireMode extends WorldMode {
     this.rockets = this.rockets.filter((r) => r.t > 0);
   }
 
+  _place(x, z, h) {
+    this.car.place(x, this.world.height(x, z), z, h, 0);
+    this.car.road = {};
+    this.view.rig.snap();
+  }
   /** Back on the road, on the left. */
   reset() {
     const s = this.safe, path = s.road.path, fwd = Math.cos(wrapAngle(s.h - path.at(s.s, {}).h)) >= 0, p = path.point(s.s, (fwd ? 1 : -1) * path.hw * 0.42, {});
@@ -246,14 +292,12 @@ export class HireMode extends WorldMode {
   }
 
   // --- lifecycle --------------------------------------------------------------------------------------------
-  refreshCar() { /* the vehicle is set by the shift */ }
-  savePos() { /* a shift always starts at its beginning */ }
   start() {
     this.asleep = false;
     this.world.sky.apply();
     this.scene.visible = true;
     this.hud?.remove();
-    this.hud = new Hud(this.app.hudRoot, { mode: 'hire' });
+    this.hud = new Hud(this.app.hudRoot);
     this.panel = document.createElement('div');
     this.panel.className = 'trip';
     this.bubble = document.createElement('div');
@@ -265,7 +309,7 @@ export class HireMode extends WorldMode {
     this.hud.el.append(side);
     this.view.sound(true);
     audio.music('hire');
-    this.app.showControls(true, { world: true, horn: true });
+    this.app.showControls(true);
     this.view.rig.snap();
     this.parked = true;
     if (this.fresh) {
@@ -275,7 +319,14 @@ export class HireMode extends WorldMode {
       this.tipT = 15;
     }
   }
-  sleep() { super.sleep(); this.panel = this.bubble = null; }
+  /** Off screen while a menu has taken over. */
+  sleep() {
+    this.asleep = true;
+    this.hud?.remove(); this.hud = this.panel = this.bubble = null;
+    this.view.sound(false);
+  }
+  resize() { this.hud?.resize(); }
+  paused(on) { if (on) audio.quiet(); }
   resume() { this.world.sky.apply(); this.view.sound(true); }
 
   // --- map ---------------------------------------------------------------------------------------------------
@@ -286,7 +337,30 @@ export class HireMode extends WorldMode {
   }
   get mapStats() { return `<b>${rupees(book.cash)}</b> earned in all <b>${this.done.length}</b>/${this.done.length + this.todo.length + (this.trip ? 1 : 0)} trips this shift`; }
   /** A plain stop on the map works like a pin: once there, the arrows go back to the job. */
-  setRoute(target) { return super.setRoute(target?.live || (target?.plain ? { ...target, pin: true } : target)); }
+  setRoute(target) {
+    this.guide = null;
+    this.goal = target?.live || (target?.plain ? { ...target, pin: true } : target);
+    return !!this.goal && this._route();
+  }
+  _route() {
+    const { car, goal } = this, a = W.index.near(car.x, car.z), here = a.road ? a : this._nearestRoad(car.x, car.z);
+    let to;
+    if (goal.road) to = this.graph.locate(W.ROAD[goal.road], goal.s);
+    else { const b = this._nearestRoad(goal.x, goal.z); to = b && this.graph.locate(b.road, b.s); }
+    const from = here && this.graph.locate(here.road, here.s);
+    const r = from && to && this.graph.route(from, to, car.h);
+    if (!r || !r.pts.length) { this.goal = null; return false; }
+    this.guide = new RouteGuide(r);
+    this.guide.name = goal.name; this.guide.place = goal;
+    this.guide.update(car.x, car.z);
+    this.offT = 0;
+    return true;
+  }
+  _nearestRoad(x, z) {
+    let b = null, bd = Infinity;
+    for (const road of W.roads) for (let i = 0; i < road.path.n; i += 2) { const d = (road.path.X[i] - x) ** 2 + (road.path.Z[i] - z) ** 2; if (d < bd) { bd = d; b = { road, s: i * road.path.ds }; } }
+    return b;
+  }
 
   // --- controls ------------------------------------------------------------------------------------------------
   action(name) {
@@ -302,7 +376,11 @@ export class HireMode extends WorldMode {
       audio.ui('move');
       return true;
     }
-    return super.action(name);
+    if (name === 'camera') this.view.nextCamera(this.hud);
+    else if (name === 'reset') { this.reset(); this.hud.toast('Back on the road'); } else if (name === 'map') this.app.openMap();
+    else if (name === 'pause') this.app.pause();
+    else return false;
+    return true;
   }
 
   // --- frame ----------------------------------------------------------------------------------------------------
@@ -323,7 +401,7 @@ export class HireMode extends WorldMode {
 
     for (const h of this.traffic.update(dt, car)) {
       const p = clamp01(h.power);
-      audio.crash(p); view.rig.kick(p); this.app.input.rumble(0, p, 160);
+      audio.crash(p); view.rig.kick(p); this.app.input.rumble(p, 160);
       fx.particles.sparks(h.x, car.y, h.z, Math.round(4 + p * 12), car.vx, car.vz);
       // Somebody nudging a parked car is not the driver's fault.
       if (car.speed > 2 || p > 0.3) this.trip?.hit(p);

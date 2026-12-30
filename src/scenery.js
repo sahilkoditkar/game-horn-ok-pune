@@ -1,8 +1,7 @@
-// Props that fill the island and the tracks: trees, rocks, houses, lamps and buildings.
+// Props that fill the island: trees, rocks, houses, lamps and buildings.
 import * as THREE from 'three';
 import { Builder } from './geo.js';
-import { facade, facadeGlow, FACADE_COUNT } from './textures.js';
-import { rng } from './util.js';
+import { facade, FACADE_COUNT } from './textures.js';
 
 const make = {
   pine: (b) => {
@@ -10,12 +9,6 @@ const make = {
     b.cyl(0, 1.3, 0, 2.1, 0.5, 3.0, 7, '#2f5f3a', { cap: false });
     b.cyl(0, 3.3, 0, 1.65, 0.35, 2.7, 7, '#38704a', { cap: false });
     b.cyl(0, 5.2, 0, 1.15, 0, 2.9, 7, '#447e50');
-  },
-  pineSnow: (b) => {
-    b.cyl(0, 0, 0, 0.28, 0.18, 1.8, 5, '#54402f', { cap: false });
-    b.cyl(0, 1.3, 0, 2.0, 0.5, 2.9, 7, '#3f6655', { cap: false });
-    b.cyl(0, 3.2, 0, 1.6, 0.3, 2.7, 7, '#a9c2c4', { cap: false });
-    b.cyl(0, 5.1, 0, 1.1, 0, 2.8, 7, '#eef4f6');
   },
   leafy: (b) => {
     b.cyl(0, 0, 0, 0.32, 0.2, 2.6, 6, '#6b4f36', { cap: false });
@@ -58,10 +51,6 @@ const make = {
   rockRed: (b) => {
     b.blob(0, 0.7, 0, 1.7, 1.4, 1.4, '#b5673f', { jag: 0.26, detail: 1, seed: 8, shade: 0.4 });
     b.blob(1.3, 0.3, 0.7, 0.8, 0.6, 0.8, '#a35a37', { jag: 0.26, detail: 0, seed: 9, shade: 0.4 });
-  },
-  rockSnow: (b) => {
-    b.blob(0, 0.6, 0, 1.7, 1.2, 1.4, '#7f8a92', { jag: 0.28, detail: 1, seed: 10, shade: 0.4 });
-    b.blob(-0.1, 1.1, 0, 1.2, 0.75, 1.0, '#eff4f6', { jag: 0.2, detail: 1, seed: 11 });
   },
   bush: (b) => { b.blob(0, 0.5, 0, 0.95, 0.75, 0.9, '#6d9440', { jag: 0.2, detail: 1, seed: 12 }); },
   dryBush: (b) => { b.blob(0, 0.35, 0, 0.8, 0.5, 0.8, '#a9954f', { jag: 0.25, detail: 0, seed: 13 }); },
@@ -143,7 +132,6 @@ const make = {
     for (const x of [-2, 1.8]) { h.win(1, x, 1.2, 1.4, 1.4, { shade: slab }); h.win(3, x, 1.2, 1.4, 1.4, { shade: slab }); }
     for (const x of [-2.5, 0.6, 3.4]) h.win(2, x, 1.3, 1.3, 1.3, { shade: slab });
   },
-  chalet: (b) => cabin(b, true),
   cabin: (b) => cabin(b, false),
   // Mud-brick house: leaning walls, stepped roofs and poles through the front.
   adobe: (b) => {
@@ -301,10 +289,10 @@ function home(b, w, d, z0 = 0, x0 = 0) {
   };
 }
 
-/** Log house with its gable to the road: stone base, balcony and a deep roof, snowed under or not. */
-function cabin(b, snow) {
+/** Log house with its gable to the road: stone base, balcony and a deep roof. */
+function cabin(b) {
   const W = 8.4, D = 7.6, z0 = -0.7, eave = 4.7, rise = 3.5, half = 5.5, front = D / 2 + 1.5, back = D / 2 + 0.6;
-  const logs = ['#8a5a36', '#7a4e2e'], dark = '#5a3a24', cover = snow ? '#f1f6f9' : '#4d6152', h = home(b, W, D, z0);
+  const logs = ['#8a5a36', '#7a4e2e'], dark = '#5a3a24', cover = '#4d6152', h = home(b, W, D, z0);
   h.block(0, -0.9, W + 0.35, 2.0, D + 0.35, '#85837f');
   for (let i = 0; i < 14; i++) b.box((i * 37) % 8 - 3.6, 0.05 + ((i * 13) % 4) * 0.22, z0 + D / 2 + 0.17, 0.62, 0.17, 0.06, i % 2 ? '#9a9892' : '#6f6d69');
   for (let i = 0; i < 9; i++) h.block(0, 1.1 + i * 0.42, W + (i % 2 ? 0.1 : 0), 0.42, D + (i % 2 ? 0 : 0.1), logs[i % 2]);
@@ -315,16 +303,16 @@ function cabin(b, snow) {
     face(b, [[-a, y0 + 2.85 * t0, z], [a, y0 + 2.85 * t0, z], [c, y0 + 2.85 * t1, z], [-c, y0 + 2.85 * t1, z]], i % 2 ? '#94643e' : logs[0], [0, 0, s]);
   }
   // Roof: a thick slab on each side, ridge towards the road.
-  const zf = z0 + front, zb = z0 - back, th = snow ? 0.42 : 0.2, n = snow ? 1 : 6;
+  const zf = z0 + front, zb = z0 - back, th = 0.2, n = 6;
   for (const s of [-1, 1]) {
     const P = (t, z, up) => [s * half * (1 - t), eave - 0.45 + (rise + 0.45) * t + up, z], out = [s * rise, half, 0];
-    for (let i = 0; i < n; i++) face(b, [P(i / n, zf, th), P((i + 1) / n, zf, th), P((i + 1) / n, zb, th), P(i / n, zb, th)], n > 1 ? dim(cover, i % 2 ? 1.1 : 0.92) : cover, out);
+    for (let i = 0; i < n; i++) face(b, [P(i / n, zf, th), P((i + 1) / n, zf, th), P((i + 1) / n, zb, th), P(i / n, zb, th)], dim(cover, i % 2 ? 1.1 : 0.92), out);
     face(b, [P(0, zf, 0), P(1, zf, 0), P(1, zb, 0), P(0, zb, 0)], '#4c3222', out.map((v) => -v));
     face(b, [P(0, zf, 0), P(0, zb, 0), P(0, zb, th), P(0, zf, th)], dim(cover, 0.85), [s, 0, 0]);
     for (const [z, k] of [[zf, 1], [zb, -1]]) { face(b, [P(0, z, 0), P(1, z, 0), P(1, z, th), P(0, z, th)], dim(cover, 0.9), [0, 0, k]); b.beam(P(0, z - k * 0.05, -0.1), P(1, z - k * 0.05, -0.1), 0.24, dark); }
     b.beam([s * 3.3, 3.55, z0 + D / 2], [s * 3.3, 3.55 + 1.3, zf - 0.3], 0.16, dark);
   }
-  b.box(2.2, 5.6, z0 - 1.9, 1.1, 3.4, 0.95, '#8a8782'); b.box(2.2, 9.0, z0 - 1.9, 1.35, snow ? 0.3 : 0.14, 1.2, snow ? cover : '#5f5d59');
+  b.box(2.2, 5.6, z0 - 1.9, 1.1, 3.4, 0.95, '#8a8782'); b.box(2.2, 9.0, z0 - 1.9, 1.35, 0.14, 1.2, '#5f5d59');
   // Porch below, balcony above.
   const zp = z0 + D / 2 + 0.65;
   b.box(0, -0.9, zp, W - 0.6, 1.95, 1.3, '#85837f', { top: '#a9805a' }); b.box(-1.9, -0.9, zp + 0.95, 1.9, 1.5, 0.6, '#85837f');
@@ -337,9 +325,9 @@ function cabin(b, snow) {
 }
 
 // Collision radius per unit of scale; 0 = drive through. `soft` props break instead of stopping the car.
-export const SOLID = { pine: 0.35, pineSnow: 0.35, leafy: 0.4, autumn: 0.38, poplar: 0.35, palm: 0.35, cactus: 0.4, rock: 1.25, rockRed: 1.5, rockSnow: 1.4, bush: 0.7, dryBush: 0.5, lamp: 0.15, bale: 0.8, post: 0.1 };
+export const SOLID = { pine: 0.35, leafy: 0.4, autumn: 0.38, poplar: 0.35, palm: 0.35, cactus: 0.4, rock: 1.25, rockRed: 1.5, bush: 0.7, dryBush: 0.5, lamp: 0.15, bale: 0.8, post: 0.1 };
 export const SOFT = { cactus: ['#4f8450', '#5b935b'], bush: ['#6d9440', '#587a32'], dryBush: ['#a9954f'], lamp: ['#4a5058', '#ffe2a0'], bale: ['#d9b65a', '#c79f45'], post: ['#eef0ee', '#d8372a'] };
-export const BOXES = { houseA: [5.1, 4.8], houseB: [4.6, 4.8], houseC: [5.1, 4.7], chalet: [4.4, 4.6], cabin: [4.4, 4.6], adobe: [4.7, 4.5], barn: [5.5, 7.2] };
+export const BOXES = { houseA: [5.1, 4.8], houseB: [4.6, 4.8], houseC: [5.1, 4.7], cabin: [4.4, 4.6], adobe: [4.7, 4.5], barn: [5.5, 7.2] };
 // Wall washes, multiplied into the whole house.
 export const WASH = { houseA: [[1, 1, 1], [1, 0.9, 0.7], [0.82, 0.95, 0.86], [1, 0.84, 0.76]], houseB: [[1, 1, 1], [1, 0.93, 0.74], [0.95, 0.84, 0.76], [0.84, 0.93, 1]], houseC: [[1, 1, 1], [0.76, 0.93, 0.9], [1, 0.87, 0.66], [0.98, 0.8, 0.78], [0.8, 0.86, 1]] };
 
@@ -420,11 +408,9 @@ export class Scatter {
 
 /** Town buildings: boxes with tiled window textures, merged into one mesh per facade. */
 export class Buildings {
-  constructor(night = false) {
-    this.night = night;
+  constructor() {
     this.walls = Array.from({ length: FACADE_COUNT }, () => new Builder());
     this.trim = new Builder();
-    this.glow = new Builder();
     this.colliders = [];
   }
 
@@ -434,13 +420,12 @@ export class Buildings {
     // Shop floor.
     t.box(0, -2, 0, w + 0.3, base + 2, d + 0.3, '#4b5058', { top: '#8d9296' });
     const awn = R.pick(['#d8372a', '#2f7f86', '#ffc83d', '#3a56c5', '#efe6d3', '#7fb03a']);
-    const g = this.night ? this.glow.at(x, y, z, rot) : t;
     for (const [hx, hz, len, r] of [[0, d / 2, w, 0], [0, -d / 2, w, Math.PI], [w / 2, 0, d, Math.PI / 2], [-w / 2, 0, d, -Math.PI / 2]]) {
       const s = Math.sin(r), c = Math.cos(r), n = Math.max(1, Math.floor(len / 7));
       for (let i = 0; i < n; i++) {
         const o = (i + 0.5 - n / 2) * (len / n), ww = (len / n) * 0.74, q = 0.18;
         const P = (a, yy, off) => [hx + c * a + s * off, yy, hz - s * a + c * off];
-        g.quad(P(o - ww / 2, 0.5, q), P(o + ww / 2, 0.5, q), P(o + ww / 2, 3.1, q), P(o - ww / 2, 3.1, q), this.night ? R.pick(['#ffcf8a', '#ff9e6b', '#8fd6ff', '#ffe7bd', '#f58ad0']) : '#7fa3b3');
+        t.quad(P(o - ww / 2, 0.5, q), P(o + ww / 2, 0.5, q), P(o + ww / 2, 3.1, q), P(o - ww / 2, 3.1, q), '#7fa3b3');
         // Window frames, a door in one bay and a lit sign board over it.
         for (const k of i === n >> 1 ? [-0.5, -0.17, 0.17, 0.5] : [-0.5, 0, 0.5]) t.quad(P(o + ww * k - 0.07, 0.4, q + 0.03), P(o + ww * k + 0.07, 0.4, q + 0.03), P(o + ww * k + 0.07, 3.2, q + 0.03), P(o + ww * k - 0.07, 3.2, q + 0.03), '#e9e4d8');
         t.quad(P(o - ww / 2 - 0.1, 0.35, q + 0.02), P(o + ww / 2 + 0.1, 0.35, q + 0.02), P(o + ww / 2 + 0.1, 0.62, q + 0.02), P(o - ww / 2 - 0.1, 0.62, q + 0.02), '#8a5a3c');
@@ -472,7 +457,6 @@ export class Buildings {
     this.walls.forEach((b, i) => {
       if (b.empty) return;
       const mat = new THREE.MeshLambertMaterial({ map: facade(i), vertexColors: true });
-      if (this.night) { mat.emissive.set('#ffffff'); mat.emissiveMap = facadeGlow(i); mat.emissiveIntensity = 1.3; }
       const m = new THREE.Mesh(b.geometry(true), mat);
       m.castShadow = m.receiveShadow = true;
       g.add(m);
@@ -482,9 +466,7 @@ export class Buildings {
       m.castShadow = m.receiveShadow = true;
       g.add(m);
     }
-    if (!this.glow.empty) g.add(new THREE.Mesh(this.glow.geometry(), new THREE.MeshBasicMaterial({ vertexColors: true })));
     return g;
   }
 }
 
-export const seeded = rng;

@@ -1,12 +1,8 @@
-// Full-screen map: pan, zoom, pick a place, set a route, fast travel.
+// Full-screen map: pan, zoom, pick a place, set a route.
 import * as W from './worlddef.js';
-import { MARK, drawIcon } from './world.js';
-import { strokeRoads, strokeWater, showKmh, starRow } from './hud.js';
-import { typeName } from './openworld.js';
-import { save } from './save.js';
-import { EVENT, CHAMPS, REGIONS } from './data.js';
-import { TRACK } from './trackdefs.js';
-import { clamp, fmtInt, ordinal } from './util.js';
+import { drawIcon } from './world.js';
+import { strokeRoads, strokeWater } from './hud.js';
+import { clamp } from './util.js';
 
 let ground = null;
 /** The island painted from the same colours as the 3D ground, with a little hill shading. */
@@ -34,27 +30,27 @@ export class MapScreen {
     this.app = app; this.m = world;
     const el = (this.el = document.createElement('div'));
     el.className = 'screen map';
-    const d = save.d, ev = Object.keys(d.events).length;
     el.innerHTML = `<canvas></canvas>
       <div class="map-top"><button class="btn icon tap" data-a="close" aria-label="Close map">✕</button><h2>Pune</h2>
-      <p><b>${ev}</b>/20 events <b>${save.starCount}</b>/63 stars <b>${d.boards.length}</b>/40 boards <b>${d.discovered.length}</b>/${W.places.length} places</p></div>
+      <p>${world.mapStats}</p></div>
       <div class="map-zoom"><button class="btn icon tap" data-a="in" aria-label="Zoom in">+</button><button class="btn icon tap" data-a="out" aria-label="Zoom out">−</button><button class="btn icon tap" data-a="me" aria-label="Centre on my car">◎</button></div>
       <div class="map-card" hidden></div><p class="map-hint">${app.touchy ? 'Drag to move, pinch to zoom, tap a place or road' : 'Drag or use the arrow keys, scroll to zoom, click a place or road'}</p><p class="map-credit">Outline: DataMeet · Rivers © OpenStreetMap contributors</p>`;
     app.ui.root.append(el);
     this.c = el.querySelector('canvas'); this.g = this.c.getContext('2d');
     this.card = el.querySelector('.map-card');
-    this.places = world.places || W.places;
-    if (world.places) el.querySelector('.map-top p').innerHTML = world.mapStats;
+    this.places = world.places;
     groundImage(world.world);
-    this.scale = Math.min(innerWidth, innerHeight * 1.5) / (world.places ? 1100 : 3200);
-    this.x = world.car.x; this.z = world.car.z;
+    // Show the car and where it is going, or the whole city when the goal is close.
+    const c = world.car, t = world.goal || c, far = Math.max(1100, Math.abs(t.x - c.x) * 1.7, Math.abs(t.z - c.z) * 1.7 * 1.5);
+    this.scale = Math.min(innerWidth, innerHeight * 1.5) / far;
+    this.x = far > 1100 ? (c.x + t.x) / 2 : c.x; this.z = far > 1100 ? (c.z + t.z) / 2 : c.z;
     this.sel = null;
     this.keys = app.input.keys;
     el.addEventListener('click', (e) => {
       const a = e.target.closest('[data-a]')?.dataset.a;
       if (a === 'close') app.closeMap();
       else if (a === 'in') this._zoom(1.5); else if (a === 'out') this._zoom(1 / 1.5);
-      else if (a === 'me') { this.x = world.car.x; this.z = world.car.z; this.dirty = true; } else if (a === 'route') this.route(); else if (a === 'travel') this.travel(); else if (a === 'clear') { world.setRoute(null); this.select(null); }
+      else if (a === 'me') { this.x = world.car.x; this.z = world.car.z; this.dirty = true; } else if (a === 'route') this.route(); else if (a === 'clear') { world.setRoute(null); this.select(null); }
     });
     this._pointers();
     this.resize();
@@ -116,15 +112,11 @@ export class MapScreen {
     if (!p) return;
     this.app.audio.ui('move');
     let sub = 'Pin on the road', info = '';
-    if (p.label) { sub = p.sub; info = p.info ? `“${p.info}”` : ''; } else if (!p.pin) {
-      sub = `${typeName(p)} · ${REGIONS[W.regionAt(p.x, p.z)].name}`;
-      if (p.event) { const e = EVENT[p.event], t = TRACK[e.track], b = save.d.events[p.event]; info = `${t.stage ? `${(t.len / 1000).toFixed(1)} km` : `${e.laps} laps`}, ${e.field} cars, ${fmtInt(e.purse)} cr${b ? `. Best finish ${ordinal(b)}` : ''}`; } else if (p.champ) { const l = save.champLock(p.champ), ch = CHAMPS.find((q) => q.id === p.champ); info = l ? l.join('. ') : `${ch.races.length} races, ${fmtInt(ch.bonus)} cr bonus`; } else if (p.targets) info = `${starRow(save.d.stars[p.id] || 0)} ${p.targets.map((t) => (p.unit === 'points' ? fmtInt(t) : showKmh(t))).join(' / ')}`;
-    }
-    const known = !p.pin && save.isDiscovered(p.id), on = this.m.goal === p || (p.live && this.m.goal === p.live);
-    c.innerHTML = `<h3>${p.name}</h3><p>${sub}</p>${info ? `<p class="dim">${info}</p>` : ''}<div class="row">${on && p.label ? '<p class="dim">The arrows are taking you here.</p>' : on ? '<button class="btn" data-a="clear">Clear route</button>' : '<button class="btn hot" data-a="route">Set route</button>'}${p.pin || p.label ? '' : `<button class="btn" data-a="travel" ${known ? '' : 'disabled'}>${known ? 'Fast travel' : 'Drive there first'}</button>`}</div>`;
+    if (!p.pin) { sub = p.sub; info = p.info ? `“${p.info}”` : ''; }
+    const on = this.m.goal === p || (p.live && this.m.goal === p.live);
+    c.innerHTML = `<h3>${p.name}</h3><p>${sub}</p>${info ? `<p class="dim">${info}</p>` : ''}<div class="row">${on && !p.pin ? '<p class="dim">The arrows are taking you here.</p>' : on ? '<button class="btn" data-a="clear">Clear route</button>' : '<button class="btn hot" data-a="route">Set route</button>'}</div>`;
   }
   route() { if (this.sel && this.m.setRoute(this.sel)) { this.app.audio.ui('ok'); this.app.closeMap(); } else this.app.audio.ui('no'); }
-  travel() { if (this.sel && !this.sel.pin && !this.sel.label && save.isDiscovered(this.sel.id)) { this.app.audio.ui('ok'); const p = this.sel; this.app.closeMap(); this.m.fastTravel(p); } }
 
   /** Keyboard and gamepad: move the map and pick whatever is nearest the middle. */
   nav(name) {
@@ -136,7 +128,6 @@ export class MapScreen {
       if (b !== this.sel) this.select(b);
       this.cross = true;
     } else if (name === 'nav-ok' || name === 'enter') this.route();
-    else if (name === 'camera') this.travel();
     else if (name === 'nav-back' || name === 'pause' || name === 'map') this.app.closeMap();
   }
 
@@ -155,7 +146,7 @@ export class MapScreen {
 
     strokeWater(g, '#4aa7bd', 2 / s);
     strokeRoads(g, (r) => min(r.path.width + 8, { highway: 6, coast: 5, lane: 4, street: 3, dirt: 3 }[r.kind]), () => 'rgba(23,25,31,.75)');
-    strokeRoads(g, (r) => min(r.path.width, { highway: 4, coast: 3, lane: 2.2, street: 1.5, dirt: 1.4 }[r.kind]), (r) => ({ highway: '#ffc83d', coast: '#fff4e0', dirt: '#c9a06a', snow: '#a9dcf7', sand: '#ecc682', cobble: '#e3bfa6' })[r.top] || '#fff4e0');
+    strokeRoads(g, (r) => min(r.path.width, { highway: 4, coast: 3, lane: 2.2, street: 1.5, dirt: 1.4 }[r.kind]), (r) => ({ highway: '#ffc83d', coast: '#fff4e0', dirt: '#c9a06a', sand: '#ecc682', cobble: '#e3bfa6' })[r.top] || '#fff4e0');
     if (m.guide) {
       g.beginPath();
       for (const p of m.guide.route.pts.slice(Math.max(0, m.guide.i - 1))) g.lineTo(p[0], p[2]);
@@ -173,12 +164,11 @@ export class MapScreen {
     }
     const r = clamp(9 + s * 16, 9, 17);
     for (const p of this.places) {
-      const x = X(p.x), y = Z(p.z), known = p.label || save.isDiscovered(p.id), big = p === this.sel ? 1.45 : 1;
+      const x = X(p.x), y = Z(p.z), big = p === this.sel ? 1.45 : 1;
       if (x < -30 || y < -30 || x > this.w + 30 || y > this.h + 30) continue;
       g.beginPath(); g.arc(x, y, r * big + 2, 0, 7); g.fillStyle = p === this.sel ? '#fff4e0' : '#17191f'; g.fill();
-      drawIcon(g, p.type, x, y, r * big, p.color || (known ? MARK[p.type] : '#98a2a8'));
-      if (p.label && s > 0.2) { g.font = `italic 800 ${p.live ? 19 : 15}px "Avenir Next Condensed", "Arial Narrow", sans-serif`; g.textAlign = 'center'; g.lineWidth = 4; g.strokeStyle = '#17191f'; g.strokeText(p.stop?.name || p.name, x, y + r * big + 17); g.fillStyle = p.live ? '#ffc83d' : '#fff4e0'; g.fillText(p.stop?.name || p.name, x, y + r * big + 17); }
-      if (save.d.stars[p.id] === 3 || save.d.events[p.event] === 1 || save.d.champs[p.champ] === 1) { g.fillStyle = '#ffc83d'; g.strokeStyle = '#17191f'; g.lineWidth = 3; g.font = `900 ${r}px sans-serif`; g.textAlign = 'center'; g.strokeText('★', x + r * 0.9, y - r * 0.4); g.fillText('★', x + r * 0.9, y - r * 0.4); }
+      drawIcon(g, p.type, x, y, r * big, p.color);
+      if (p.live || p.town || s > 0.2) { g.font = `italic 800 ${p.live ? 19 : 15}px "Avenir Next Condensed", "Arial Narrow", sans-serif`; g.textAlign = 'center'; g.lineWidth = 4; g.strokeStyle = '#17191f'; g.strokeText(p.stop?.name || p.name, x, y + r * big + 17); g.fillStyle = p.live ? '#ffc83d' : '#fff4e0'; g.fillText(p.stop?.name || p.name, x, y + r * big + 17); }
     }
     if (this.sel?.pin) { const x = X(this.sel.x), y = Z(this.sel.z); g.beginPath(); g.arc(x, y, 9, 0, 7); g.fillStyle = '#ff4b2b'; g.fill(); g.lineWidth = 3; g.strokeStyle = '#fff4e0'; g.stroke(); }
     const c = m.car;

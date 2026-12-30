@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import * as W from '../src/worlddef.js';
 import { RoadGraph } from '../src/nav.js';
 import { SURFACE } from '../src/car.js';
+import { STOPS } from '../src/jobs.js';
 
 const graph = new RoadGraph(W.roads);
 
@@ -24,14 +25,7 @@ test('the island is about 6 km across and has everything on it', () => {
   let x0 = 1e9, x1 = -1e9;
   for (let x = -W.HALF; x < W.HALF; x += 24) for (let z = -W.HALF; z < W.HALF; z += 24) if (W.inland(x, z) > 0) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); }
   assert.ok(x1 - x0 > 5800 && x1 - x0 < 6400, `${x1 - x0} m`);
-  const count = (t) => W.places.filter((p) => p.type === t).length;
-  assert.deepEqual(['race', 'stage', 'champ', 'trap', 'drift', 'avg', 'garage'].map(count), [16, 4, 4, 10, 7, 4, 4]);
-  assert.equal(W.boards.length, 40);
-  for (const p of [...W.places, ...W.boards]) {
-    assert.ok(W.inland(p.x, p.z) > 20);
-    if (p.r || !p.type) assert.ok(W.waterAt(p.x, p.z).edge > 5, `${p.id} stands in water`);
-  }
-  for (const p of W.boards) assert.ok(W.index.near(p.x, p.z).edge !== undefined);
+  for (const p of [...STOPS, W.FAIR]) assert.ok(W.inland(p.x, p.z) > 20 && W.waterAt(p.x, p.z).edge > 5, p.id);
 });
 
 test('rivers only run downhill, and bridges clear the water', () => {
@@ -57,23 +51,23 @@ test('city buildings stand on their blocks, clear of the streets', () => {
   }
 });
 
-test('GPS finds a way from the garage to every place', () => {
-  for (const p of W.places) {
-    if (p === W.HQ) continue;
-    const road = W.ROAD[p.road], r = graph.route(graph.locate(W.ROAD[W.HQ.road], W.HQ.s), graph.locate(road, p.s));
+test('GPS finds a way from the middle of town to every stop', () => {
+  const from = STOPS[0];
+  for (const p of STOPS.slice(1)) {
+    const r = graph.route(graph.locate(W.ROAD[from.road], from.s), graph.locate(W.ROAD[p.road], p.s));
     assert.ok(r && r.pts.length > 1, p.id);
   }
 });
 
-test('there are tarmac, dirt, snow, sand and cobbled roads, each where it belongs', () => {
+test('there are tarmac, dirt, sand and cobbled roads, each where it belongs', () => {
   const km = {}, at = {};
   for (const r of W.roads) {
     assert.ok(SURFACE[r.surface], r.id);
     km[r.surface] = (km[r.surface] || 0) + r.path.length / 1000;
     for (let i = 0; i < r.path.n; i++) { const k = r.surface + ' ' + W.regionAt(r.path.X[i], r.path.Z[i]); at[k] = (at[k] || 0) + r.path.ds / 1000; }
   }
-  assert.ok(km.dirt > 6 && km.packed > 3 && km.hardsand > 1.5 && km.cobble > 1, JSON.stringify(km));
-  assert.ok(at['packed alpine'] > km.packed * 0.9 && at['cobble city'] > km.cobble * 0.9);
+  assert.ok(km.dirt > 6 && km.hardsand > 1.5 && km.cobble > 1, JSON.stringify(km));
+  assert.ok(at['cobble city'] > km.cobble * 0.9);
 });
 
 test('park fountains and paths stay off the streets', () => {
