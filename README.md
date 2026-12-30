@@ -2,7 +2,7 @@
 
 Drive for hire around a little Pune, in your browser. Take a yellow taxi and move people, or a painted truck and move cargo. Every job is about how you drive. Plain JavaScript modules and a vendored copy of Three.js: no build step, no server code. Every model, texture and sound is generated in code, and progress is kept in `localStorage`.
 
-**Play it:** https://sahilkoditkar.github.io/game-turbo-tour-2/
+**Play it:** https://sahilkoditkar.github.io/game-horn-ok-pune/
 
 ## Ways to play
 
