@@ -120,7 +120,9 @@ export class RoadGraph {
       const [c, n] = open.splice(bi, 1)[0];
       if (done.has(n)) continue;
       done.add(n);
-      for (const e of n.edges) push(e.a === n ? e.b : e.a, c + e.len / speed[e.road.kind] + 4, { edge: e, node: n });
+      const p = prev.get(n);
+      // Driving to the next junction only to turn round there is still turning round.
+      for (const e of n.edges) if (!(p.start && e === from.edge && e.a !== e.b)) push(e.a === n ? e.b : e.a, c + e.len / speed[e.road.kind] + 4, { edge: e, node: n });
     }
     const viaA = (cost.get(to.edge.a) ?? Infinity) + (to.s - to.edge.s0) / tf, viaB = (cost.get(to.edge.b) ?? Infinity) + (to.edge.s1 - to.s) / tf;
     if (Math.min(viaA, viaB, direct) === Infinity) return null;

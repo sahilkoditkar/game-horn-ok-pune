@@ -1,6 +1,6 @@
 // Ambient traffic: ordinary drivers who follow the road graph and get out of shape when you hit them.
 import * as THREE from 'three';
-import { base, LIMIT } from './worlddef.js';
+import { base, cityDist, LIMIT } from './worlddef.js';
 import { collideCars } from './crash.js';
 import { bakedCar, bakedMaterial } from './carmodel.js';
 import { Builder } from './geo.js';
@@ -36,11 +36,15 @@ function boxVehicle(kind) {
 const BOXED = { van: { len: 4.9, wid: 1.95, mass: 1900, v: 0.92 }, bus: { len: 10.4, wid: 2.5, mass: 9000, v: 0.78 }, truck: { len: 7.8, wid: 2.45, mass: 6500, v: 0.82 } };
 
 export class Traffic {
-  /** @param kinds what drives about, with weights */
+  /** @param kinds what drives about, with weights: see PUNE_TRAFFIC */
   constructor(scene, graph, count, kinds) {
     this.graph = graph;
     this.kinds = kinds.map((k) => ({ v: 1, ...(k.box ? BOXED[k.box] : CAR[k.id]), ...k }));
     this.reach = 250; // how far away traffic may appear
+    // Points along every road that carries traffic, to pick starting places from.
+    this.spots = [];
+    for (const e of graph.edges) if (e.road.kind !== 'dirt') for (let s = e.s0 + 6; s < e.s1 - 4; s += 18) { const p = e.road.path.at(s, {}); this.spots.push([e, s, p.x, p.z]); }
+    this.close = []; this.look = 0; this.most = count;
     this.R = rng((Date.now() & 0xffff) + 1);
     this.cars = [];
     this.scene = scene;
@@ -65,13 +69,18 @@ export class Traffic {
     c.mesh.geometry = k.box ? (this.boxes[k.box] ||= k.geo ? k.geo() : boxVehicle(k.box)) : bakedCar(CAR[k.id], R.pick(COLORS), { wheels: true, tails: true });
   }
 
+  /** Which roads are near, and how many vehicles they can hold: open country has fewer roads, but one sees further. */
+  _survey(player) {
+    this.out = cityDist(player.x, player.z) > 70;
+    this.reach = this.out ? 430 : 250;
+    this.close = this.spots.filter(([, , x, z]) => Math.abs(x - player.x) < this.reach && Math.abs(z - player.z) < this.reach);
+    this.most = Math.min(this.cars.length, Math.round((this.close.length * 18) / (this.out ? 62 : 82)));
+  }
   _spawn(c, player, first) {
-    const R = this.R, g = this.graph;
-    for (let tries = 0; tries < 14; tries++) {
-      const e = R.pick(g.edges);
-      if (e.road.kind === 'dirt' || (e.road.kind === 'lane' && R() < 0.4)) continue;
-      const s = R.range(e.s0, e.s1), p = e.road.path.at(s, this.p), d = Math.hypot(p.x - player.x, p.z - player.z);
-      if (d > this.reach || d < (first ? 45 : Math.min(260, this.reach * 0.5))) continue;
+    const R = this.R;
+    for (let tries = 0; tries < 6 && this.close.length; tries++) {
+      const [e, s] = R.pick(this.close), p = e.road.path.at(s, this.p), d = Math.hypot(p.x - player.x, p.z - player.z);
+      if (d > this.reach || d < (first ? 45 : this.reach * 0.5)) continue;
       const dir = R() < 0.5 ? 1 : -1;
       if (this.cars.some((o) => o.on && Math.hypot(o.x - p.x, o.z - p.z) < 14)) continue;
       this._dress(c);
@@ -117,8 +126,11 @@ export class Traffic {
   /** @returns contacts with the player: [{power, x, z}] */
   update(dt, player, first = false) {
     const hits = [];
+    if (first || (this.look -= dt) < 0) { this.look = 0.8; this._survey(player); }
+    let live = 0;
+    for (const c of this.cars) if (c.on) live++;
     for (const c of this.cars) {
-      if (!c.on) { c.wait -= dt; if (first || c.wait <= 0) { c.wait = 0.5; this._spawn(c, player, first); } continue; }
+      if (!c.on) { c.wait -= dt; if ((first || c.wait <= 0) && live < this.most) { c.wait = 0.5; this._spawn(c, player, first); if (c.on) live++; } continue; }
       const dp = Math.hypot(c.x - player.x, c.z - player.z);
       if (dp > this.reach + 140 || (c.hurt > 6 && dp > 90)) { c.on = false; c.mesh.visible = false; continue; }
 
@@ -151,8 +163,10 @@ export class Traffic {
         const left = c.dir > 0 ? c.edge.s1 - c.s : c.s - c.edge.s0;
         if (left < 45 && c.next && c.next.edge.road !== c.edge.road) want = Math.min(want, 6.5 + left * 0.3);
         const fx = Math.sin(c.h), fz = Math.cos(c.h);
-        const block = (o, len, vf) => { const dx = o.x - c.x, dz = o.z - c.z, f = dx * fx + dz * fz, l = Math.abs(dx * fz - dz * fx); if (f > 0 && f < 34 && l < (jam ? c.halfW + player.halfW + 0.25 : 1.9)) want = Math.min(want, Math.max(0, vf + (f - len - c.halfL - 4) * 0.55)); };
-        block(player, player.halfL, Math.max(0, player.vx * fx + player.vz * fz));
+        // The player may be sideways across the road, turning round: how wide and how long are they from here?
+        const as = Math.abs(Math.sin(player.h - c.h)), ac = Math.abs(Math.cos(player.h - c.h)), wide = player.halfL * as + player.halfW * ac, long = player.halfL * ac + player.halfW * as;
+        const block = (o, len, vf, side = 1.9) => { const dx = o.x - c.x, dz = o.z - c.z, f = dx * fx + dz * fz, l = Math.abs(dx * fz - dz * fx); if (f > 0 && f < 34 && l < (jam ? c.halfW + player.halfW + 0.25 : side)) want = Math.min(want, Math.max(0, vf + (f - len - c.halfL - 4) * 0.55)); };
+        block(player, long, Math.max(0, player.vx * fx + player.vz * fz), Math.max(1.9, c.halfW + wide + 0.2));
         if (jam && pf - player.halfL - c.halfL > 0.8) want = Math.max(want, 2);
         if (!jam) for (const o of this.cars) if (o !== c && o.on && Math.abs(o.x - c.x) < 36 && Math.abs(o.z - c.z) < 36 && Math.cos(o.h - c.h) > 0) block(o, o.halfL, Math.max(0, o.vx * fx + o.vz * fz));
         c.v += clamp(want - c.v, -9 * dt, 3.2 * dt);
@@ -189,8 +203,9 @@ export class Traffic {
   }
 
   _weighted() {
-    let r = this.R() * this.kinds.reduce((a, k) => a + k.w, 0);
-    for (const k of this.kinds) { r -= k.w; if (r <= 0) return k; }
+    const f = this.out ? 'out' : 'w';
+    let r = this.R() * this.kinds.reduce((a, k) => a + k[f], 0);
+    for (const k of this.kinds) { r -= k[f]; if (r <= 0 && k[f]) return k; }
     return this.kinds[0];
   }
 

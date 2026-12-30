@@ -172,6 +172,23 @@ export const brandTexture = (i) => canvasTex('brand' + i, 512, 128, (g, w, h) =>
   g.fillText(t, w / 2, h / 2 - 2, w - 40);
 });
 
+/** Sixteen painted shop boards on one sheet, two across and eight down. */
+const SHOPS = [
+  ['कटिंग चहा', 'CUTTING CHAI', '#c2255c', '#ffe066'], ['साडी सेंटर', 'SAREE CENTRE', '#862e9c', '#ffd43b'], ['मोबाईल', 'MOBILE REPAIR', '#1864ab', '#ffffff'], ['औषधे', 'MEDICAL', '#f1f3f5', '#2b8a3e'],
+  ['मिठाई', 'SWEET MART', '#e8590c', '#fff4e0'], ['पुस्तके', 'BOOK DEPOT', '#2b8a3e', '#ffe066'], ['टेलर', 'STAR TAILORS', '#212529', '#ffd43b'], ['सायकल', 'CYCLE MART', '#ffd43b', '#c92a2a'],
+  ['हार्डवेअर', 'HARDWARE', '#5c677d', '#ffffff'], ['बेकरी', 'BAKERY', '#7a3b22', '#ffe8cc'], ['रसवंती', 'JUICE CENTRE', '#ff922b', '#17191f'], ['चप्पल', 'FOOTWEAR', '#c92a2a', '#ffffff'],
+  ['फोटो', 'PHOTO STUDIO', '#0b7285', '#ffe066'], ['केशकर्तन', 'HAIR SALON', '#e64980', '#ffffff'], ['किराणा', 'KIRANA STORE', '#087f5b', '#ffd43b'], ['अमृततुल्य', 'AMRUTTULYA', '#fff3bf', '#a61e4d'],
+];
+export const shopBoards = () => canvasTex('shops', 1024, 1024, (g) => {
+  SHOPS.forEach(([m, e, bg, fg], i) => {
+    const x = (i % 2) * 512, y = (i >> 1) * 128;
+    g.fillStyle = bg; g.fillRect(x, y, 512, 128); g.strokeStyle = fg; g.lineWidth = 6; g.strokeRect(x + 7, y + 7, 498, 114);
+    g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = '800 58px "Kohinoor Devanagari", "Nirmala UI", "Noto Sans Devanagari", FreeSans, sans-serif'; g.fillText(m, x + 256, y + 44, 460);
+    g.font = 'italic 900 38px "Arial Narrow", Arial, sans-serif'; g.fillText(e, x + 256, y + 94, 460);
+  });
+}, { repeat: false });
+
 export const puff = () => canvasTex('puff', 64, 64, (g, w) => {
   const k = g.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2);
   k.addColorStop(0, 'rgba(255,255,255,1)'); k.addColorStop(0.4, 'rgba(255,255,255,.55)'); k.addColorStop(1, 'rgba(255,255,255,0)');

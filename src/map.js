@@ -159,16 +159,29 @@ export class MapScreen {
         const i = Math.floor(v.path.n * f), x = X(v.path.X[i]), y = Z(v.path.Z[i]);
         let a = Math.atan2(v.path.TZ[i], v.path.TX[i]);
         if (Math.abs(a) > Math.PI / 2) a += Math.PI;
-        g.save(); g.translate(x, y); g.rotate(a); g.strokeStyle = 'rgba(12,60,78,.85)'; const name = v.name === 'Mula-Mutha' && f < 0.5 ? 'Mula' : v.name; g.strokeText(name, 0, -7); g.fillStyle = '#e4f6fb'; g.fillText(name, 0, -7); g.restore();
+        g.lineJoin = 'round'; g.save(); g.translate(x, y); g.rotate(a); g.strokeStyle = 'rgba(12,60,78,.85)'; const name = v.name === 'Mula-Mutha' && f < 0.5 ? 'Mula' : v.name; g.strokeText(name, 0, -7); g.fillStyle = '#e4f6fb'; g.fillText(name, 0, -7); g.restore();
       }
     }
+    g.lineJoin = 'round';
     const r = clamp(9 + s * 16, 9, 17);
+    const names = [];
     for (const p of this.places) {
       const x = X(p.x), y = Z(p.z), big = p === this.sel ? 1.45 : 1;
       if (x < -30 || y < -30 || x > this.w + 30 || y > this.h + 30) continue;
       g.beginPath(); g.arc(x, y, r * big + 2, 0, 7); g.fillStyle = p === this.sel ? '#fff4e0' : '#17191f'; g.fill();
       drawIcon(g, p.type, x, y, r * big, p.color);
-      if (p.live || p.town || s > 0.2) { g.font = `italic 800 ${p.live ? 19 : 15}px "Avenir Next Condensed", "Arial Narrow", sans-serif`; g.textAlign = 'center'; g.lineWidth = 4; g.strokeStyle = '#17191f'; g.strokeText(p.stop?.name || p.name, x, y + r * big + 17); g.fillStyle = p.live ? '#ffc83d' : '#fff4e0'; g.fillText(p.stop?.name || p.name, x, y + r * big + 17); }
+      if (p.live || p.town || s > 0.2) names.push({ p, x, y: y + r * big + 17, rank: p.live ? 2 : p.town ? 1 : 0 });
+    }
+    // Names: jobs first, then places out of town, then stops. One that would cover another is left out until you zoom in.
+    const taken = [];
+    g.textAlign = 'center'; g.lineWidth = 4; g.strokeStyle = '#17191f';
+    for (const { p, x, y } of names.sort((a, b) => b.rank - a.rank)) {
+      const name = p.stop?.name || p.name;
+      g.font = `italic 800 ${p.live ? 19 : 15}px "Avenir Next Condensed", "Arial Narrow", sans-serif`;
+      const w = g.measureText(name).width / 2 + 3;
+      if (p !== this.sel && taken.some((t) => Math.abs(t.x - x) < t.w + w && Math.abs(t.y - y) < 18)) continue;
+      taken.push({ x, y, w });
+      g.strokeText(name, x, y); g.fillStyle = p.live ? '#ffc83d' : '#fff4e0'; g.fillText(name, x, y);
     }
     if (this.sel?.pin) { const x = X(this.sel.x), y = Z(this.sel.z); g.beginPath(); g.arc(x, y, 9, 0, 7); g.fillStyle = '#ff4b2b'; g.fill(); g.lineWidth = 3; g.strokeStyle = '#fff4e0'; g.stroke(); }
     const c = m.car;

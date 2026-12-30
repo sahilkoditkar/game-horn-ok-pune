@@ -80,6 +80,62 @@ class Audio {
   boom() { this.burst(1.6, 1600, { vol: 1, to: 60 }); this.burst(0.35, 5200, { vol: 0.6, to: 500 }); this.tone(78, 1.1, { type: 'sine', vol: 0.8, to: 26 }); }
   pop() { this.burst(0.4, 2400 + Math.random() * 1800, { vol: 0.35, to: 200 }); for (let i = 0; i < 5; i++) this.burst(0.04, 6000, { type: 'highpass', vol: 0.12, at: 0.12 + Math.random() * 0.4 }); }
   fuse(heat) { this.burst(0.3, 6500, { type: 'highpass', vol: 0.05 + 0.13 * heat }); }
+  // --- the street ---
+  /** Somewhere to play a sound from: `side` is -1 (left) to 1. */
+  _pan(side) {
+    if (!this.ctx?.createStereoPanner) return this.sfx;
+    const p = this.ctx.createStereoPanner();
+    p.pan.value = side; p.connect(this.sfx);
+    setTimeout(() => p.disconnect(), 2500);
+    return p;
+  }
+  /** One sixteenth of a procession's music. `vol` falls with distance. */
+  band(kind, i, vol, side) {
+    if (!this.ctx || this.ctx.state !== 'running' || vol < 0.03) return;
+    const k = i % 16, bus = this._pan(side), low = (v) => { this.tone(98, 0.24, { type: 'sine', vol: v * vol, to: 58, bus }); this.burst(0.05, 420, { vol: v * 0.5 * vol, bus }); }, tak = (v, f = 2900) => this.burst(0.05, f, { type: 'bandpass', q: 2.6, vol: v * vol, bus }), hz = (n) => 440 * 2 ** ((n - 69) / 12);
+    if (kind === 'dhol') {
+      if ([0, 3, 6, 8, 10, 12].includes(k)) low(k % 8 ? 0.4 : 0.62);
+      if ([2, 4, 5, 7, 11, 13, 14, 15].includes(k)) tak(k % 4 ? 0.2 : 0.34);
+      if (i % 32 > 23) tak(0.16, 4200); // the tasha rolls at the end of every other bar
+      if (k === 0) this.burst(0.5, 6200, { type: 'highpass', vol: 0.09 * vol, bus });
+    } else if (kind === 'baraat') {
+      // Brass, not quite in tune, and very pleased with itself.
+      const tune = [67, 0, 67, 69, 71, 0, 74, 0, 72, 71, 69, 0, 71, 0, 67, 0, 74, 0, 74, 76, 78, 0, 74, 0, 72, 71, 69, 72, 71, 0, 67, 0], n = tune[i % 32];
+      if (n) for (const d of [0, 0.12, -11.93]) this.tone(hz(n + d), 0.24, { type: 'sawtooth', vol: 0.07 * vol, bus });
+      if (k % 4 === 0) low(k ? 0.34 : 0.5);
+      if (k % 4 === 2) tak(0.26);
+    } else {
+      // Hand cymbals and a mridang.
+      if (k % 4 === 0 || k === 14) for (const f of [2637, 3951]) this.tone(f, 0.34, { type: 'triangle', vol: 0.05 * vol, bus });
+      if ([0, 6, 10].includes(k)) low(0.3);
+      if ([4, 7, 12, 15].includes(k)) tak(0.15, 1500);
+    }
+  }
+  /** The murmur of a busy street, or birds and insects out in the country. */
+  street(busy, wild) {
+    const c = this.ctx;
+    if (!c || c.state !== 'running') return;
+    if (!this.murmur) {
+      const n = this._noise(), f = c.createBiquadFilter(), g = c.createGain(), l = c.createOscillator(), lg = c.createGain();
+      f.type = 'bandpass'; f.frequency.value = 620; f.Q.value = 1.1; g.gain.value = 0;
+      l.frequency.value = 3.1; lg.gain.value = 190; l.connect(lg).connect(f.frequency); l.start();
+      n.connect(f).connect(g).connect(this.sfx); n.start();
+      this.murmur = g;
+    }
+    this.murmur.gain.setTargetAtTime(busy * 0.05, c.currentTime, 0.6);
+    if (wild > 0.5 && Math.random() < 0.07) { const f = 2600 + Math.random() * 1700, bus = this._pan(Math.random() * 1.6 - 0.8); for (let i = 0; i < 3 + Math.random() * 3; i++) this.tone(f, 0.07, { type: 'sine', vol: 0.028, to: f * (i % 2 ? 1.25 : 0.82), at: i * 0.11, bus }); }
+  }
+  /** Somebody else's horn. */
+  toot(kind, vol, side) {
+    const bus = this._pan(side), v = vol * vol * 0.05;
+    if (kind === 'big') for (const f of [233, 294]) this.tone(f, 0.5, { type: 'sawtooth', vol: v * 1.4, bus });
+    else if (kind === 'scooter') for (const at of [0, 0.13]) this.tone(740, 0.08, { type: 'square', vol: v * 0.8, at, bus });
+    else for (const at of Math.random() < 0.5 ? [0, 0.16] : [0, 0.12, 0.24, 0.4]) this.tone(520, 0.1, { type: 'square', vol: v, at, bus });
+  }
+  bark(vol) { for (const at of [0, 0.17]) { this.tone(430, 0.1, { type: 'sawtooth', vol: 0.13 * vol, to: 210, at }); this.burst(0.08, 1100, { type: 'bandpass', q: 1.5, vol: 0.2 * vol, at }); } }
+  flutter() { for (let i = 0; i < 14; i++) this.burst(0.05, 1300 + Math.random() * 900, { type: 'bandpass', q: 1.2, vol: 0.13 * (1 - i / 16), at: i * 0.055 + Math.random() * 0.02 }); }
+  bleat() { const f = 330 + Math.random() * 150; for (let i = 0; i < 7; i++) this.tone(f * (i % 2 ? 1.07 : 0.96), 0.075, { type: 'sawtooth', vol: 0.075 * (1 - i / 9), at: i * 0.062 }); }
+  clink() { for (let i = 0; i < 2; i++) this.tone(1500 + Math.random() * 1500, 0.09, { type: 'triangle', vol: 0.1, at: i * 0.05 }); }
   /** A little burst of cartoon talk. */
   chirp() { for (let i = 0; i < 4; i++) this.tone(230 + Math.random() * 190, 0.06, { type: 'triangle', vol: 0.12, at: i * 0.075 }); }
 
@@ -126,7 +182,7 @@ class Audio {
     this.engines.add(e);
     return e;
   }
-  quiet() { for (const e of this.engines) e.quiet(); }
+  quiet() { for (const e of this.engines) e.quiet(); this.murmur?.gain.setTargetAtTime(0, this.ctx.currentTime, 0.05); }
 
   // --- music: a small sequencer with two moods ---
   music(mood) {

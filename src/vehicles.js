@@ -142,8 +142,8 @@ function wheelBox(b, x, z, r, w = 0.12) {
     b.tri([x + w / 2, r, z], p(c, x + w / 2), p(a, x + w / 2), '#3a3d40').tri([x - w / 2, r, z], p(a, x - w / 2), p(c, x - w / 2), '#3a3d40');
   }
 }
-/** Three wheels, black body, yellow hood. */
-export function rickshaw() {
+/** Three wheels, black body, yellow hood. A parked one has no driver. */
+export function rickshaw(parked = false) {
   const b = new Builder(), Y = '#f5b81c', K = '#1b1d20', G = '#141c22';
   wheelBox(b, 0, 0.95, 0.24); wheelBox(b, 0.56, -0.75, 0.24); wheelBox(b, -0.56, -0.75, 0.24);
   b.box(0, 0.3, -0.35, 1.3, 0.5, 1.6, K, { bottom: true }).box(0, 0.3, 0.75, 1.0, 0.42, 0.7, K, { bottom: true });
@@ -154,25 +154,48 @@ export function rickshaw() {
     b.box(s * 0.63, 0.8, -0.86, 0.04, 0.86, 0.56, Y).box(s * 0.62, 0.8, 0.05, 0.05, 0.86, 0.05, K);
     b.box(s * 0.44, 0.66, -1.18, 0.14, 0.12, 0.03, '#c3190f').box(s * 0.3, 0.6, 1.11, 0.13, 0.13, 0.03, '#fffbe8');
   }
-  b.box(0, 0.78, -0.72, 1.1, 0.2, 0.42, '#7d2620').box(0, 0.98, 0.3, 0.42, 0.5, 0.26, '#a98a5a').blob(0, 1.52, 0.32, 0.11, 0.13, 0.11, '#9a6a45', { jag: 0, detail: 1 });
+  b.box(0, 0.78, -0.72, 1.1, 0.2, 0.42, '#7d2620');
+  if (!parked) b.box(0, 0.98, 0.3, 0.42, 0.5, 0.26, '#a98a5a').blob(0, 1.52, 0.32, 0.11, 0.13, 0.11, '#9a6a45', { jag: 0, detail: 1 });
   b.box(0, 0.42, -1.18, 0.5, 0.13, 0.02, '#f5e9c0');
   const g = b.geometry(); g.userData.shared = true; return g;
 }
-export function scooter(i = 0) {
+export function scooter(i = 0, parked = false) {
   const b = new Builder(), C = ['#2f7f86', '#c9391f', '#d9dde0', '#3a56c5'][i % 4], S = ['#e07a3a', '#5a7fc0', '#f1efe8', '#7a4d8c'][i % 4];
   wheelBox(b, 0, 0.62, 0.23, 0.1); wheelBox(b, 0, -0.55, 0.23, 0.1);
   b.box(0, 0.3, -0.42, 0.34, 0.42, 0.72, C, { bottom: true }).box(0, 0.26, 0.1, 0.34, 0.08, 0.5, C, { bottom: true }).box(0, 0.3, 0.42, 0.36, 0.62, 0.08, C);
   b.beam([0, 0.3, 0.6], [0, 1.0, 0.4], 0.05, '#3a3d40').beam([-0.3, 1.0, 0.4], [0.3, 1.0, 0.4], 0.04, '#17191b').box(0, 0.86, 0.46, 0.18, 0.16, 0.08, '#fffbe8');
   b.box(0, 0.72, -0.4, 0.3, 0.09, 0.66, '#17191b').box(0, 0.5, -0.8, 0.14, 0.09, 0.03, '#c3190f');
   // Rider.
-  b.box(0, 0.8, -0.28, 0.36, 0.56, 0.24, S).blob(0, 1.52, -0.24, 0.13, 0.14, 0.14, i % 3 ? '#17191f' : '#f1efe8', { jag: 0, detail: 1 });
-  for (const s of [-1, 1]) b.beam([s * 0.18, 1.28, -0.24], [s * 0.26, 1.02, 0.36], 0.08, S).beam([s * 0.12, 0.8, -0.2], [s * 0.15, 0.66, 0.16], 0.13, '#39424e').beam([s * 0.15, 0.66, 0.16], [s * 0.14, 0.36, 0.12], 0.1, '#39424e');
+  if (!parked) b.box(0, 0.8, -0.28, 0.36, 0.56, 0.24, S).blob(0, 1.52, -0.24, 0.13, 0.14, 0.14, i % 3 ? '#17191f' : '#f1efe8', { jag: 0, detail: 1 });
+  if (!parked) for (const s of [-1, 1]) b.beam([s * 0.18, 1.28, -0.24], [s * 0.26, 1.02, 0.36], 0.08, S).beam([s * 0.12, 0.8, -0.2], [s * 0.15, 0.66, 0.16], 0.13, '#39424e').beam([s * 0.15, 0.66, 0.16], [s * 0.14, 0.36, 0.12], 0.1, '#39424e');
   const g = b.geometry(); g.userData.shared = true; return g;
 }
-/** What drives round Pune, for Traffic's `kinds`. w is how common each is. */
+/** The red state-transport bus that goes everywhere. */
+export function stBus() {
+  const b = new Builder(), C = '#c4261d', G = '#141c22';
+  for (const z of [3.1, -2.7]) for (const x of [1.12, -1.12]) wheelBox(b, x, z, 0.48, 0.28);
+  b.box(0, 0.45, 0, 2.45, 1.05, 9.8, C, { bottom: true }).box(0, 1.5, 0, 2.45, 0.12, 9.8, '#f3e3b0').box(0, 1.62, 0.1, 2.4, 0.95, 9.4, G).box(0, 2.57, 0, 2.45, 0.5, 9.8, C, { top: '#e8e2d4' });
+  for (let i = 0; i < 8; i++) for (const s of [-1, 1]) b.box(s * 1.2, 1.62, -4.3 + i * 1.18, 0.06, 0.95, 0.14, C);
+  b.box(0, 1.55, 4.86, 2.2, 1.0, 0.1, G).box(0, 2.62, 4.9, 1.7, 0.34, 0.06, '#17191f').box(0, 2.69, 4.94, 1.4, 0.2, 0.02, '#ffc83d').box(0, 0.45, 4.95, 2.45, 0.3, 0.12, '#dfe4e7');
+  b.box(0, 3.07, -0.6, 1.9, 0.08, 5.4, '#6c757d'); for (let i = 0; i < 5; i++) b.box(-0.6 + (i % 3) * 0.6, 3.15, -2.4 + i * 0.9, 0.62, 0.36, 0.6, ['#a9764a', '#2f7f86', '#c9ad7c'][i % 3]);
+  for (const s of [-1, 1]) b.box(s * 0.92, 0.85, 4.92, 0.3, 0.22, 0.06, '#fffbe8').box(s * 0.98, 0.85, -4.93, 0.24, 0.24, 0.05, '#ff6b5a');
+  const g = b.geometry(); g.userData.shared = true; return g;
+}
+/** A tractor pulling a trolley piled with sugarcane. */
+export function tractor() {
+  const b = new Builder(), C = '#d8261c';
+  for (const s of [-1, 1]) { wheelBox(b, s * 0.78, 1.3, 0.78, 0.32); wheelBox(b, s * 0.62, 3.2, 0.42, 0.2); wheelBox(b, s * 0.95, -2.3, 0.45, 0.22); b.box(s * 0.78, 1.5, 1.15, 0.36, 0.08, 1.2, C); }
+  b.box(0, 0.75, 2.6, 0.72, 0.75, 1.7, C, { bottom: true }).box(0, 0.62, 1.4, 0.7, 0.4, 1.2, '#3a3f45').box(0, 0.85, 3.47, 0.6, 0.5, 0.05, '#17191f').cyl(0.24, 1.5, 2.9, 0.05, 0.05, 0.8, 6, '#17191f').box(0, 1.1, 0.95, 0.5, 0.12, 0.45, '#17191f');
+  b.cyl(0, 1.2, 1.0, 0.2, 0.2, 0.6, 7, '#f8f9fa').blob(0, 1.98, 1.0, 0.12, 0.14, 0.12, '#8d5a3b', { jag: 0, detail: 1 }).box(0, 2.07, 1.0, 0.24, 0.1, 0.27, '#f8f9fa').beam([0, 1.45, 1.8], [0, 1.6, 1.5], 0.3, '#17191f');
+  b.beam([0, 0.7, 0.8], [0, 0.75, -0.6], 0.1, '#3a3f45').box(0, 0.8, -2.3, 1.95, 0.14, 3.6, '#1d57c9', { bottom: true }); for (const s of [-1, 1]) b.box(s * 0.95, 0.94, -2.3, 0.06, 0.5, 3.6, '#1d57c9', { top: '#ffc83d' });
+  for (let i = 0; i < 44; i++) { const x = -0.82 + (i % 9) * 0.205, y = 1.02 + Math.floor(i / 9) * 0.2; b.beam([x, y, -4.7], [x + 0.03, y + 0.06, -0.4], 0.17, i % 3 ? '#8f7a3e' : '#7aa04a').box(x, y - 0.08, -4.72, 0.17, 0.17, 0.02, '#d9cf9a'); }
+  const g = b.geometry(); g.userData.shared = true; return g;
+}
+/** What drives round Pune, for Traffic's `kinds`. w is how common each is in the city, out on the open road. */
 export const PUNE_TRAFFIC = [
-  { box: 'rickshaw', geo: rickshaw, len: 2.5, wid: 1.35, mass: 460, v: 0.86, w: 9 },
-  ...[0, 1, 2, 3].map((i) => ({ box: 'scooter' + i, geo: () => scooter(i), len: 1.8, wid: 0.75, mass: 210, v: 0.95, w: 2.6 })),
-  { box: 'bus', w: 2 }, { box: 'truck', w: 1.2 }, { box: 'van', w: 1.6 },
-  { id: 'hatch', w: 4 }, { id: 'sedan', w: 2.2 },
+  { box: 'rickshaw', geo: () => rickshaw(), len: 2.5, wid: 1.35, mass: 460, v: 0.86, w: 9, out: 1.2 },
+  ...[0, 1, 2, 3].map((i) => ({ box: 'scooter' + i, geo: () => scooter(i), len: 1.8, wid: 0.75, mass: 210, v: 0.95, w: 2.6, out: 1.4 })),
+  { box: 'bus', w: 2, out: 0.4 }, { box: 'truck', w: 1.2, out: 3.4 }, { box: 'van', w: 1.6, out: 2.4 },
+  { box: 'stbus', geo: stBus, len: 9.9, wid: 2.45, mass: 8500, v: 0.8, w: 0.9, out: 3 }, { box: 'tractor', geo: tractor, len: 8.4, wid: 2, mass: 4200, v: 0.5, w: 0, out: 1.6 },
+  { id: 'hatch', w: 4, out: 4 }, { id: 'sedan', w: 2.2, out: 2 },
 ];

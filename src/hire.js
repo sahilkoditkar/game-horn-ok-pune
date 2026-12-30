@@ -9,9 +9,11 @@ import { Particles, Skids, Debris } from './fx.js';
 import { Hud } from './hud.js';
 import { Car, STEP } from './car.js';
 import { CAR, carSpec, REGIONS } from './data.js';
-import { CityLife, personMesh, cargoMesh } from './citylife.js';
+import { CityLife } from './citylife.js';
+import { personMesh, cargoMesh } from './figures.js';
+import { townNear } from './towns.js';
 import { PUNE_TRAFFIC, BED } from './vehicles.js';
-import { STOPS, STOP, JOBS, PEOPLE, CARGO, Trip, destination, jobTitle, jobColor, jobWants, jobHail } from './jobs.js';
+import { STOPS, STOP, TOWNS, shiftJobs, returnJob, PEOPLE, CARGO, Trip, destination, jobTitle, jobColor, jobWants, jobHail } from './jobs.js';
 import { beamTexture } from './textures.js';
 import { audio } from './audio.js';
 import { save, store } from './save.js';
@@ -114,13 +116,13 @@ export class HireMode {
     for (const s of this.world.build()) yield s;
     this.scene = this.world.scene;
     yield ['Waking up the city', 0.97];
-    this.city = new CityLife(this.world, { count: lv === 'low' ? 36 : lv === 'medium' ? 72 : 120 });
+    this.city = new CityLife(this.world, { count: lv === 'low' ? 48 : lv === 'medium' ? 96 : 156 });
     this.fx = { particles: new Particles(this.scene, Math.max(q.particles, 260)), skids: new Skids(this.scene, app.touchy ? 700 : 1400) };
     this.debris = new Debris(this.scene);
     this.graph = new RoadGraph(W.roads);
     this.graph.uturn = 260;
     this.world._junctions(this.graph);
-    this.traffic = new Traffic(this.scene, this.graph, lv === 'low' ? 18 : lv === 'medium' ? 32 : 50, PUNE_TRAFFIC);
+    this.traffic = new Traffic(this.scene, this.graph, lv === 'low' ? 20 : lv === 'medium' ? 36 : 54, PUNE_TRAFFIC);
     this.line = new RouteLine(this.scene);
     this.car = new Car(carSpec(VEHICLE[this.job]));
     this.view = new PlayerView(app, this.scene, this.car, { color: CAR[VEHICLE[this.job]].color });
@@ -140,9 +142,10 @@ export class HireMode {
     this._clear();
     if (this.car.spec.car.id !== id) { this.car.setSpec(carSpec(id)); this.view.sound(false); this.view.dress(CAR[id].color); }
     else this.view.model.setColor(CAR[id].color);
-    this.todo = JOBS[this.job].slice();
-    this.done = []; this.earned = 0;
     this.round = book.shifts;
+    this.graph.uturn = this.job === 'cargo' ? 280 : 150; // the truck cannot turn round in a street
+    this.todo = shiftJobs(this.job, this.round);
+    this.done = []; this.earned = 0;
     this.phase = 'look'; this.fresh = true;
     this.st = this.br = this.th = 0;
     // Set off a little way before the first customer, on the left-hand side.
@@ -176,11 +179,17 @@ export class HireMode {
     return m;
   }
 
+  /** Everybody travelling on a job, on the pavement by a stop. */
+  _party(stop, j, wave) {
+    const P = PEOPLE[j.person];
+    return (P.looks || [[P.look, 0, 0]]).map(([look, i, along]) => this._stand(stop, look, i, { wave: wave && look !== 'farmer' && look !== 'dhol' }, along));
+  }
+
   _offer() {
     const first = this.todo.filter((j) => !j.last), now = first.length ? first : this.todo;
     this.offers = now.map((j) => {
       const stop = STOP[j.from], color = jobColor(j), folk = [];
-      if (j.person) folk.push(this._stand(stop, PEOPLE[j.person].look, 0, { wave: true }));
+      if (j.person) folk.push(...this._party(stop, j, true));
       if (j.cargo) folk.push(j.person ? this._stand(stop, 'aaji', 1, { load: 'pot' }, 1.1) : this._stand(stop, CARGO[j.cargo].look, 2, { wave: true }));
       if (j.cargo && !j.person) { const c = cargoMesh(j.cargo); c.scale.setScalar(0.62); c.position.set(stop.wx + Math.sin(stop.h) * 1.9, this.world.height(stop.wx, stop.wz), stop.wz + Math.cos(stop.h) * 1.9); c.rotation.y = stop.h + Math.PI / 2; this.scene.add(c); folk.push(c); }
       return { ...stop, id: 'job-' + j.id, stop, job: j, name: jobTitle(j), sub: `${stop.name} · ${jobWants(j)}`, info: jobHail(j), type: j.cargo && !j.person ? 'crate' : 'job', label: true, color, folk, ring: new Ring(this.scene, stop, j.cargo && !j.person ? 'crate' : 'job', color, this.world.height(stop.x, stop.z)) };
@@ -192,7 +201,7 @@ export class HireMode {
   }
 
   _pickUp(o) {
-    const j = o.job, to = destination(j, this.round + this.todo.indexOf(j)), from = o.stop;
+    const j = o.job, to = destination(j, this.round), from = o.stop;
     this.offers.forEach((q) => { q.ring.remove(); q.folk.forEach((m) => m.removeFromParent()); });
     this.offers = [];
     this.todo = this.todo.filter((q) => q !== j);
@@ -220,10 +229,13 @@ export class HireMode {
     // Everyone gets out and goes on their way.
     if (at || trip.over === 'quit') {
       const spot = at || this._here();
-      if (j.person) this.leaving.push({ m: this._stand(spot, PEOPLE[j.person].look, 0, { wave: stars > 1 }), t: 9 });
+      if (j.person) for (const m of this._party(spot, j, stars > 1)) this.leaving.push({ m, t: 9 });
       if (j.person && j.cargo) this.leaving.push({ m: this._stand(spot, 'aaji', 1, { load: 'pot' }, 1.1), t: 9 });
       if (!j.person && stars > 1) this.leaving.push({ m: this._stand(spot, 'kurta', 1, { wave: true }), t: 9 });
     }
+    // Nobody drives back from out of town with an empty seat.
+    const back = at && j.out && !trip.over && returnJob(this.job, at.id);
+    if (back) this.todo.unshift(back);
     this.load_?.removeFromParent(); this.load_ = null;
     this.drop.ring.remove(); this.drop = null;
     this.trip = null; this.setRoute(null);
@@ -314,7 +326,7 @@ export class HireMode {
     this.parked = true;
     if (this.fresh) {
       this.fresh = false;
-      this.hud.banner(this.job === 'people' ? 'People OK' : 'Cargo OK', this.job === 'people' ? 'Three people need a ride. Follow the arrows' : 'Three loads to move. Drive gently', 4000, 'title');
+      this.hud.banner(this.job === 'people' ? 'People OK' : 'Cargo OK', this.job === 'people' ? 'Two rides in the city, and one out of town' : 'Two loads in the city, and one out of town', 4000, 'title');
       this.tip = this.app.touchy ? null : this.job === 'people' ? 'Stop inside the ring to pick someone up. H is the horn.' : 'Tap the keys instead of holding them: smooth driving keeps the load safe.';
       this.tipT = 15;
     }
@@ -333,7 +345,7 @@ export class HireMode {
   /** What the map and the minimap show. */
   get places() {
     const live = this.drop ? [this.drop] : this.offers, ids = new Set(live.map((p) => p.stop.id));
-    return [...STOPS.filter((s) => !ids.has(s.id)).map((s) => ({ ...s, sub: 'Stop', color: MARK.stop, label: true, plain: true })), ...live.map((p) => ({ ...p, stop: p.stop, label: true, live: p }))];
+    return [...[...STOPS, ...TOWNS].filter((s) => !ids.has(s.id)).map((s) => ({ ...s, sub: s.town ? 'Out of town' : 'Stop', color: MARK.stop, label: true, plain: true })), ...live.map((p) => ({ ...p, stop: p.stop, label: true, live: p }))];
   }
   get mapStats() { return `<b>${rupees(book.cash)}</b> earned in all <b>${this.done.length}</b>/${this.done.length + this.todo.length + (this.trip ? 1 : 0)} trips this shift`; }
   /** A plain stop on the map works like a pin: once there, the arrows go back to the job. */
@@ -366,6 +378,7 @@ export class HireMode {
   action(name) {
     if (name === 'horn') {
       audio.honk(this.job === 'cargo');
+      this.city.hoot(this.car);
       this.traffic.hoot(this.car); this.trip?.horn();
       return true;
     }
@@ -413,7 +426,7 @@ export class HireMode {
     this._job(dt);
     if (!this.hud) return; // the shift ended and a menu took over
     this._loadLook(dt);
-    this.city.update(dt, car);
+    this.city.update(dt, car, { guide: this.guide, traffic: this.traffic });
     view.events(fx);
     view.draw(this.acc / STEP, dt, fx, { heightAt: (x, z) => world.height(x, z) });
     this.debris.update(dt);
@@ -455,8 +468,8 @@ export class HireMode {
     const { car } = this;
     let b = null, bd = 130;
     for (const s of STOPS) { const d = Math.hypot(s.x - car.x, s.z - car.z); if (d < bd) { bd = d; b = s; } }
-    const r = W.regionAt(car.x, car.z);
-    return b ? b.name : r === 'city' ? 'Pune' : REGIONS[r].name;
+    const r = W.regionAt(car.x, car.z), t = townNear(car.x, car.z, 120);
+    return t ? t.name : b ? b.name : r === 'city' ? 'Pune' : REGIONS[r].name;
   }
 
   _job(dt) {
@@ -478,7 +491,7 @@ export class HireMode {
       if (this.wait > 0) return;
       this.marks = null;
       if (this.phase === 'boom') { this.view.rig.orbit = null; this.view.rig.snap(); this.view.model.setColor(CAR[VEHICLE[this.job]].color); this._finish(null); this.wait = 1.6; return; }
-      if (this.todo.length) this._offer(); else this._endShift();
+      if (this.todo.length) { this._offer(); if (this.goal?.job?.back) this.hud.toast(`<b>${this.goal.name}</b> wants to go back with you`); } else this._endShift();
     }
     for (const o of this.offers) for (const m of o.folk) if (m.isMesh) m.rotation.z = Math.sin(this.t * 5 + m.position.x) * 0.07;
     for (const l of this.leaving) { l.t -= dt; if (l.t <= 0) l.m.removeFromParent(); }
@@ -496,6 +509,15 @@ export class HireMode {
       if (t.spilling && Math.random() < dt * 60) { const [x, z] = at((Math.random() - 0.5) * 1.6, BED.z + 0.3); P.add(x, c.y + 1.9, z, { vx: c.vx * 0.7 + (Math.random() - 0.5) * 4, vy: 2 + Math.random() * 2, vz: c.vz * 0.7 + (Math.random() - 0.5) * 4, g: 12, size: 0.3, grow: 0.1, life: 0.8, a: 0.95, drag: 0.4, c: '#e8590c' }); }
     } else {
       L.rotation.z = clamp(c.ay * 0.008, -0.07, 0.07); L.rotation.x = clamp(-c.ax * 0.006, -0.05, 0.05);
+      const F = this.force_ = Math.max(0, (t.force || 0) - t.c.sway) + (t.shaking || 0) * 3, puff = (n, o) => { if (F > 0.3 && Math.random() < dt * n) { const [x, z] = at((Math.random() - 0.5) * 1.5, BED.z + (Math.random() - 0.5) * 2.6); P.add(x, c.y + 1.9, z, { vx: c.vx * 0.7 + (Math.random() - 0.5) * 3, vy: 1.6 + Math.random() * 2, vz: c.vz * 0.7 + (Math.random() - 0.5) * 3, a: 0.95, ...o }); } };
+      this.rattle = (this.rattle || 0) - dt;
+      if (L.goats) {
+        // They stand about, and jump when they are upset.
+        L.goats.forEach((m, i) => { m.position.y = 0.08 + Math.abs(Math.sin(this.t * (5 + i) + i)) * Math.min(0.5, F * 0.12); m.rotation.z = clamp(-c.ay * 0.03, -0.25, 0.25); });
+        if (this.rattle < 0 && (F > 0.4 || Math.random() < dt * 0.2)) { this.rattle = 0.9; audio.bleat(); }
+      } else if (t.job.cargo === 'pots') { puff(9, { g: 12, size: 0.24, life: 0.7, c: '#b65a30' }); if (this.rattle < 0 && F > 0.3) { this.rattle = 0.22; audio.clink(); } }
+      else if (t.job.cargo === 'haldi') puff(44, { size: 0.9, grow: 2.6, life: 1.5, a: 0.55, drag: 1.4, c: '#ffcf1f' });
+      else if (t.job.cargo === 'fruit') puff(8, { g: 12, size: 0.34, life: 0.9, c: '#a6cf6e' });
       if (t.c.boom) {
         const heat = 1 - t.load / 100, [x, z] = at((Math.random() - 0.5) * 1.4, BED.z + (Math.random() - 0.5) * 2.4);
         if (heat > 0.2 && Math.random() < dt * heat * 34) P.smoke(x, c.y + 1.7, z, c.vx * 5, c.vz * 5, 0.6 + heat, '#8d8781');

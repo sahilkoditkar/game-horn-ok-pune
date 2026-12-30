@@ -1,7 +1,7 @@
 // Props that fill the island: trees, rocks, houses, lamps and buildings.
 import * as THREE from 'three';
 import { Builder } from './geo.js';
-import { facade, FACADE_COUNT } from './textures.js';
+import { facade, FACADE_COUNT, shopBoards } from './textures.js';
 
 const make = {
   pine: (b) => {
@@ -411,6 +411,7 @@ export class Buildings {
   constructor() {
     this.walls = Array.from({ length: FACADE_COUNT }, () => new Builder());
     this.trim = new Builder();
+    this.boards = new Builder();
     this.colliders = [];
   }
 
@@ -435,6 +436,9 @@ export class Buildings {
           t.quad(P(o - dw * 0.7, 1.0, q + 0.06), P(o + dw * 0.7, 1.0, q + 0.06), P(o + dw * 0.7, 2.4, q + 0.06), P(o - dw * 0.7, 2.4, q + 0.06), '#8fb4c4');
         }
         t.quad(P(o - ww * 0.42, 3.42, q + 0.03), P(o + ww * 0.42, 3.42, q + 0.03), P(o + ww * 0.42, 4.15, q + 0.03), P(o - ww * 0.42, 4.15, q + 0.03), awn);
+        // The painted board above it.
+        const n0 = R.int(0, 15), u = (n0 % 2) / 2, v = 1 - (n0 >> 1) / 8;
+        this.boards.at(x, y, z, rot).quad(P(o - ww * 0.46, 4.0, q + 0.07), P(o + ww * 0.46, 4.0, q + 0.07), P(o + ww * 0.46, 5.15, q + 0.07), P(o - ww * 0.46, 5.15, q + 0.07), '#ffffff', u, v - 0.125, u + 0.5, v);
         if (R() < 0.6) t.quad(P(o - ww / 2 - 0.2, 3.2, 1.5), P(o + ww / 2 + 0.2, 3.2, 1.5), P(o + ww / 2 + 0.2, 3.9, 0.15), P(o - ww / 2 - 0.2, 3.9, 0.15), awn);
       }
     }
@@ -454,6 +458,7 @@ export class Buildings {
 
   build() {
     const g = new THREE.Group();
+    if (!this.boards.empty) g.add(new THREE.Mesh(this.boards.geometry(true), new THREE.MeshLambertMaterial({ map: shopBoards(), emissive: '#ffffff', emissiveMap: shopBoards(), emissiveIntensity: 0.12 })));
     this.walls.forEach((b, i) => {
       if (b.empty) return;
       const mat = new THREE.MeshLambertMaterial({ map: facade(i), vertexColors: true });

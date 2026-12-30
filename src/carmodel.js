@@ -80,7 +80,7 @@ function creased(tris, deg = 32) {
   return g;
 }
 
-// 0 = full detail, 1 = light version for rivals, traffic and phones.
+// 0 = full detail, 1 = light version for traffic and phones.
 let LO = 0;
 
 const quadTo = (out, a, b, c, d) => { out.push(...a, ...b, ...c, ...a, ...c, ...d); };

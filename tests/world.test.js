@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as W from '../src/worlddef.js';
 import { RoadGraph } from '../src/nav.js';
 import { SURFACE } from '../src/car.js';
-import { STOPS } from '../src/jobs.js';
+import { STOPS, TOWNS } from '../src/jobs.js';
 
 const graph = new RoadGraph(W.roads);
 
@@ -25,7 +25,7 @@ test('the island is about 6 km across and has everything on it', () => {
   let x0 = 1e9, x1 = -1e9;
   for (let x = -W.HALF; x < W.HALF; x += 24) for (let z = -W.HALF; z < W.HALF; z += 24) if (W.inland(x, z) > 0) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); }
   assert.ok(x1 - x0 > 5800 && x1 - x0 < 6400, `${x1 - x0} m`);
-  for (const p of [...STOPS, W.FAIR]) assert.ok(W.inland(p.x, p.z) > 20 && W.waterAt(p.x, p.z).edge > 5, p.id);
+  for (const p of [...STOPS, ...TOWNS, W.FAIR]) assert.ok(W.inland(p.x, p.z) > 20 && W.waterAt(p.x, p.z).edge > 5, p.id);
 });
 
 test('rivers only run downhill, and bridges clear the water', () => {
@@ -53,7 +53,7 @@ test('city buildings stand on their blocks, clear of the streets', () => {
 
 test('GPS finds a way from the middle of town to every stop', () => {
   const from = STOPS[0];
-  for (const p of STOPS.slice(1)) {
+  for (const p of [...STOPS.slice(1), ...TOWNS]) {
     const r = graph.route(graph.locate(W.ROAD[from.road], from.s), graph.locate(W.ROAD[p.road], p.s));
     assert.ok(r && r.pts.length > 1, p.id);
   }

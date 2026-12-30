@@ -9,10 +9,15 @@ import { LOOK, VERGE, regionDetail, regionColor, pickProp, roadMaterial, sea, wa
 import { hitCircle, hitBox, bounceOff } from './crash.js';
 import { ROAD_U0, ROAD_U1, brandTexture } from './textures.js';
 import { rng, fbm, lerp, smoothstep } from './util.js';
+import { TOWNS } from './jobs.js';
+import { townPlots } from './towns.js';
 
 const OFF = { city: 'grass', meadow: 'grass', forest: 'grass', desert: 'sand', alpine: 'grass', coast: 'sand' };
 const inCity = (x, z, m = 0) => W.cityDist(x, z) < m;
 const wet = {};
+/** How deep inside a town a point is: 0 outside, 1 on its level ground. */
+const inTown = (x, z) => { let k = 0; for (const t of TOWNS) { const d = (t.x - x) ** 2 + (t.z - z) ** 2; if (d < 9025 && t.sight !== 'fair') k = Math.max(k, smoothstep(95, 66, Math.sqrt(d))); } return k; };
+const EARTH = rgb('#c9ab7a');
 
 export const MARK = { stop: '#98a2a8', job: '#ffc83d', drop: '#ff4b2b' };
 
@@ -84,6 +89,7 @@ export class World {
         if (e > 0) {
           W.blendRegions(x, z, (r, w) => { h += w * regionDetail(r, x, z, d); });
           h *= smoothstep(0, 260, e);
+          h *= 1 - inTown(x, z);
           if (inCity(x, z, 60)) h = 0;
           else { const w = W.waterAt(x, z, wet); if (w.edge < 46) h *= smoothstep(6, 46, w.edge); }
         }
@@ -104,7 +110,9 @@ export class World {
         if (wa.edge < 9 && y < wa.level + 1.5) { const s = rgb(y < wa.level - 0.3 ? '#8d8a63' : '#c4b07c'); out[0] = s[0]; out[1] = s[1]; out[2] = s[2]; return; }
         let r0 = 0, g0 = 0, b0 = 0, s = 0;
         W.blendRegions(x, z, (r, w) => { regionColor((r === 'coast' && y > 14) || r === 'city' ? 'meadow' : r, x, z, y, ny, d, c); r0 += c[0] * w; g0 += c[1] * w; b0 += c[2] * w; s += w; });
-        out[0] = r0 / s; out[1] = g0 / s; out[2] = b0 / s;
+        // Trodden earth in the towns.
+        const k = inTown(x, z) * smoothstep(46, 22, d) * (0.75 + 0.25 * fbm(x / 9, z / 9, 2));
+        out[0] = lerp(r0 / s, EARTH[0], k); out[1] = lerp(g0 / s, EARTH[1], k); out[2] = lerp(b0 / s, EARTH[2], k);
       },
     });
   }
@@ -365,7 +373,7 @@ export class World {
       if (r.kind !== 'highway' && r.kind !== 'coast') continue;
       for (let i = 40; i < r.path.n - 20; i += R.int(70, 130)) {
         const p = r.path, side = R() < 0.5 ? 1 : -1, lat = side * (p.hw + 11), x = p.X[i] + p.TZ[i] * lat, z = p.Z[i] - p.TX[i] * lat;
-        if (W.index.near(x, z).edge < 9 || Math.abs(p.K[i]) > 0.003 || W.waterAt(x, z, wet).edge < 14 || inCity(x, z, 14) || W.clearings.some((c) => Math.hypot(c.x - x, c.z - z) < c.r + 14)) continue;
+        if (W.index.near(x, z).edge < 9 || Math.abs(p.K[i]) > 0.003 || W.waterAt(x, z, wet).edge < 14 || inCity(x, z, 14) || W.clearings.some((c) => Math.hypot(c.x - x, c.z - z) < c.r + 14) || inTown(x, z)) continue;
         const y = gy(x, z), h = Math.atan2(p.TX[i], p.TZ[i]) + (side > 0 ? 0 : Math.PI) + Math.PI + (side > 0 ? 0.6 : Math.PI + -0.6) * 1;
         this._panel(x, y + 6.3, z, h, 13, 3.25, brandTexture(R.int(0, 7)), true);
         s.at(x - Math.sin(h) * 0.06, y, z - Math.cos(h) * 0.06, h).box(0, 4.55, 0, 13.3, 3.5, 0.09, '#2f353b');
@@ -377,12 +385,21 @@ export class World {
 
   _nature() {
     const R = rng(31), sc = (this.scatter = new Scatter(384)), t = this.terrain, dens = this.engine.q.density;
-    const clear = (x, z, m) => !W.clearings.some((c) => (c.x - x) ** 2 + (c.z - z) ** 2 < (c.r + m) ** 2);
+    const open = [...W.clearings, ...TOWNS.map((t) => ({ x: t.x, z: t.z, r: 68 }))];
+    const clear = (x, z, m) => !open.some((c) => (c.x - x) ** 2 + (c.z - z) ** 2 < (c.r + m) ** 2);
     const add = (kind, x, z, s, h = R.range(0, 6.28), lift = -0.15) => {
       const item = sc.add(kind, x, this.height(x, z) + lift, z, h, s, R.range(0.84, 1.12));
       if (SOLID[kind]) this._circle(x, z, SOLID[kind] * s, SOFT[kind] ? { soft: SOFT[kind], item } : null);
       return item;
     };
+    // Houses in the towns.
+    for (const t of TOWNS) for (const [along, lat] of townPlots(t)) {
+      const p = W.ROAD[t.road].path, q = p.point(t.s + along, lat, {}), o = p.point(t.s + along, 0, {}), kind = R.pick(['adobe', 'houseA', 'houseB', 'adobe', 'houseC']), [hx, hz] = BOXES[kind], h = Math.atan2(o.x - q.x, o.z - q.z);
+      if (W.index.near(q.x, q.z).edge < 8) continue;
+      (this.homes ||= []).push([q.x, q.z]);
+      sc.add(kind, q.x, this.height(q.x, q.z) - 0.1, q.z, h, 1, WASH[kind] ? R.pick(WASH[kind]) : R.range(0.92, 1.06));
+      this._box(q.x, q.z, hx, hz, h);
+    }
     // Houses along the lanes.
     for (const r of W.roads) {
       if (r.kind !== 'lane' && r.kind !== 'coast') continue;

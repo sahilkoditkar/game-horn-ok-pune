@@ -1,6 +1,6 @@
 # Horn OK Pune
 
-Drive for hire around a little Pune, in your browser. Take a yellow taxi and move people, or a painted truck and move cargo. No races, no rivals: every job is about how you drive. Plain JavaScript modules and a vendored copy of Three.js: no build step, no server code. Every model, texture and sound is generated in code, and progress is kept in `localStorage`.
+Drive for hire around a little Pune, in your browser. Take a yellow taxi and move people, or a painted truck and move cargo. Every job is about how you drive. Plain JavaScript modules and a vendored copy of Three.js: no build step, no server code. Every model, texture and sound is generated in code, and progress is kept in `localStorage`.
 
 **Play it:** https://sahilkoditkar.github.io/game-turbo-tour-2/
 
@@ -9,7 +9,9 @@ Drive for hire around a little Pune, in your browser. Take a yellow taxi and mov
 - **People OK**: the yellow taxi. A late student wants speed, Aaji wants a smooth ride, and Mr. Kulkarni is on a call and wants both. The shift ends with a trip that carries Mr. Kulkarni and a pot of kadhi together.
 - **Cargo OK**: the truck. Misal slops over in hard corners, the Ganpati idol hates bumps, and the firecrackers go off if you jolt them.
 
-The game this grew out of, a racing career called Turbo Tour, is still here: open `index.html?classic`. It keeps its own save.
+A shift is two trips in the city and one long drive out of town: to Sinhagad, Lonavala, Jejuri, Alandi, Chakan, Saswad or the jatra. Somebody out there wants a ride back, so nobody drives home empty.
+
+The city keeps itself busy: crowds, stalls, shop signs, rickshaw stands, a dhol-tasha pathak, a wedding baraat, the palkhi near Alandi, dogs that chase you and pigeons that do not like horns. People always jump clear: nobody can be run over.
 
 ## Controls
 
@@ -38,7 +40,7 @@ Then open http://localhost:8000. Run the tests with `npm test` (Node 20 or newer
 
 ## The map
 
-Stops such as Aundh, Swargate and Hadapsar stand where the real places are.
+Stops such as Aundh, Swargate and Hadapsar stand where the real places are. So do the places out of town, as closely as the roads allow.
 
 The island is Pune district at 1:32. Its coast is the district's border, the rivers and dam lakes are the real ones (made wider, so you can see them), the highways follow the real main roads, and the city fills the real municipal outline, with the Mula and Mutha meeting in the middle. Side streets, buildings and hills are made up.
 
@@ -53,10 +55,9 @@ The island is Pune district at 1:32. Its coast is the district's border, the riv
 | Files in `src/` | What they do |
 |---|---|
 | `main.js`, `ui.js`, `hud.js`, `map.js` | App shell, menus, driving display, map screen |
-| `car.js`, `crash.js`, `ai.js`, `traffic.js` | Driving model, collisions, opponents, traffic |
-| `jobs.js`, `hire.js` | Horn OK Pune: passengers, loads and scoring; the shift itself |
-| `vehicles.js`, `citylife.js` | Taxi, truck, rickshaws and scooters; people, stalls, bunting and Shaniwar Wada |
-| `worlddef.js`, `pune.js`, `world.js`, `openworld.js` | The island: layout, map data, scene, and the racing career |
-| `trackdefs.js`, `trackscene.js`, `race.js`, `racesim.js` | Race tracks and races |
-| `data.js`, `save.js` | Cars, prices, events, progression |
+| `jobs.js`, `hire.js` | Passengers, loads, places and scoring; the shift itself |
+| `car.js`, `crash.js`, `traffic.js`, `nav.js` | Driving model, collisions, traffic, GPS |
+| `worlddef.js`, `pune.js`, `world.js`, `towns.js` | The island: layout, map data, scene, places out of town |
+| `citylife.js`, `figures.js`, `vehicles.js` | Street life; people, animals and loads; everything with wheels |
+| `data.js`, `save.js` | The two vehicles and the regions; what is kept between visits |
 | `input.js`, `touch.js`, `audio.js`, `carmodel.js`, `fx.js` | Controls, sound, car models, effects |
