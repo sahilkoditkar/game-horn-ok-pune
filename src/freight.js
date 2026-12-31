@@ -159,7 +159,7 @@ export const FREIGHT = {
     // Clear blocks, white in the heart, on wet sacks and sawdust.
     let n = 0; for (let lv = 0; lv < 2; lv++) for (let b = 0; b < (lv ? 3 : 4); b++) for (const s of [-1, 0, 1]) {
       const i = n++, x = s * 0.56 + (rnd(i) - 0.5) * 0.03, z = -1.24 + b * 0.82 + lv * 0.4, y = 0.05 + lv * 0.42;
-      c.in(x, y, z, (rnd(i, 1) - 0.5) * 0.1, () => { c.as('dark').box(0, 0, 0, 0.5, 0.4, 0.74, (X, Y) => tone('#5fb6dc', 0.86 + 0.2 * Math.abs(Math.sin(X * 9 + Y * 7 + i))), { r: 0.045 }); c.as('clay').box(0, 0.4, 0, 0.3, 0.004, 0.52, '#a9dcf0', { r: 0.001 }).box(0, 0.09, -0.372, 0.28, 0.2, 0.004, '#8fd0ea', { r: 0.001 }); for (let k = 0; k < 5; k++) c.as('dark').ball((rnd(i, k) - 0.5) * 0.46, 0.405, (rnd(i, k + 9) - 0.5) * 0.7, 0.022, 0.006, 0.022, '#d2effa', { seg: 8 }); });
+      c.in(x, y, z, (rnd(i, 1) - 0.5) * 0.1, () => { c.as('chrome').box(0, 0, 0, 0.5, 0.4, 0.74, tone('#8fd3ee', 0.9 + 0.16 * rnd(i, 3)), { r: 0.045, top: '#c4ebf8' }); for (let k = 0; k < 7; k++) { const a = rnd(i, k) * 0.36 - 0.18, h = 0.07 + rnd(i, k + 20) * 0.24; c.as('plastic').tube([[a, h, -0.369, 0.004], [a + (rnd(i, k + 30) - 0.5) * 0.16, h + 0.07, -0.369, 0.0015]], '#eefaff', { seg: 5, sub: 1 }); } for (let k = 0; k < 5; k++) c.as('dark').ball((rnd(i, k) - 0.5) * 0.46, 0.405, (rnd(i, k + 9) - 0.5) * 0.7, 0.022, 0.006, 0.022, '#d2effa', { seg: 8 }); });
     }
     for (let i = 0; i < 240; i++) { const a = rnd(i) * 1.7 - 0.85, z = rnd(i, 1) * 3.3 - 1.65; c.as('cloth').ball(a, 0.055, z, 0.022, 0.008, 0.014, i % 2 ? '#e0b77a' : '#c99b5c', { seg: 5 }); }
     for (const x of [-0.45, 0.45]) c.as('cloth').box(x, 0.86, 0.6, 0.62, 0.03, 0.9, '#a98353', { r: 0.012 });

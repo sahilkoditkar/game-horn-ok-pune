@@ -177,7 +177,7 @@ const color = k.box ? '' : R.pick(COLORS), id = (k.box || k.id) + color;
         const jam = (c.yield > 0 || c.stop > 2.5), px = player.x - c.x, pz = player.z - c.z, fh = Math.sin(c.h), ch = Math.cos(c.h), pf = px * fh + pz * ch, pl = px * ch - pz * fh;
         c.stop = c.v < 0.6 ? Math.min(5, (c.stop || 0) + dt) : Math.max(0, (c.stop || 0) - dt * 0.6);
         // Somebody standing in the road is overtaken in good time, not queued behind.
-        const parked = player.speed < 1.5 && pf > -5 && pf < 24 && Math.abs(pl) < 4.5 && !(c.kerb && pf > 0);
+        const parked = player.speed < 1.5 && pf > -5 && pf < 24 && Math.abs(pl) < 4.5 && !(c.kerb && (c.duty.goal.s - c.s) * c.dir < pf);
         const ahead = (parked || jam) && pf > (parked ? -5 : -3) && pf < (parked ? 24 : 16) && Math.abs(pl) < 4.5;
         c.shift = damp(c.shift || 0, ahead ? (pl > 0 ? -3.2 : 2.4) : c.yield || c.kerb ? 2.4 : 0, 2.5, dt);
         if (c.yield && !c.kerb) want *= 1.35;

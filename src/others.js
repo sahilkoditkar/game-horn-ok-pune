@@ -9,7 +9,8 @@ const box = (id) => PUNE_TRAFFIC.find((k) => k.box === id), SHOW = 125, HIDE = 1
 /** Empty, and with somebody in the back. */
 const AUTO = [box('rickshaw0'), box('rickshaw2'), box('rickshaw1')];
 const TRUCKS = ['#f2a900', '#1c7ed6', '#e03131'].map((c, i) => ({ box: 'hiretruck' + i, make: (q) => hireTruck(q, c), len: 6.1, wid: 2.1, mass: 3900, v: 0.86 }));
-const SLOTS = [11, -11, 14.5, -14.5]; // metres from the middle of a stop, clear of the player's ring
+// Metres from the middle of a stop: clear of the player's ring, and of the camera behind it.
+const SLOTS = [14, -20, 17.5, -23], away = (slot) => (slot > 0 ? -20 : 14);
 
 export class Others {
   /**
@@ -55,7 +56,7 @@ export class Others {
   _way(c, from, goal, h) { const r = goal && this.graph.route(from, goal, h); return r?.legs.length ? r.legs : null; }
 
   _midway(c, j, player) {
-    const a = this._goal(j.job.from, j.slot), b = this._goal(j.job.to, -j.slot), legs = a && this._way(c, a, b, null);
+    const a = this._goal(j.job.from, j.slot), b = this._goal(j.job.to, away(j.slot)), legs = a && this._way(c, a, b, null);
     if (!legs) return false;
     let left = legs.reduce((n, g) => n + Math.abs(g.b - g.a), 0) * (0.1 + Math.random() * 0.5), i = 0;
     while (i < legs.length - 1 && left > Math.abs(legs[i].b - legs[i].a)) left -= Math.abs(legs[i].b - legs[i].a), i++;
@@ -69,7 +70,7 @@ export class Others {
 
   /** Off to a customer, or with them to where they want to be. */
   _send(c, j, full) {
-    const goal = this._goal(full ? j.job.to : j.job.from, full ? -j.slot : j.slot), legs = this._way(c, { edge: c.edge, s: Math.min(c.edge.s1, Math.max(c.edge.s0, c.s)) }, goal, c.h);
+    const goal = this._goal(full ? j.job.to : j.job.from, full ? away(j.slot) : j.slot), legs = this._way(c, { edge: c.edge, s: Math.min(c.edge.s1, Math.max(c.edge.s0, c.s)) }, goal, c.h);
     if (!legs) return false;
     c.duty = { j, full, plan: legs.slice(1), goal }; c.next = null;
     if (legs[0].edge === c.edge) c.dir = legs[0].dir;
@@ -164,7 +165,7 @@ export class Others {
     this._unload(c);
     this.traffic.dress(c, this._look(c, false));
     if (near > SHOW) return;
-    const stop = STOP[j.job.to], h = this.host, l = j.job.person ? h.party(stop, j.job, true, -j.slot) : [h.stand(stop, 'kurta', 1, { wave: true }, -j.slot - 1), this._heap(j.job.cargo, stop, -j.slot + 1.4)];
+    const stop = STOP[j.job.to], h = this.host, at = away(j.slot), l = j.job.person ? h.party(stop, j.job, true, at) : [h.stand(stop, 'kurta', 1, { wave: true }, at - 1), this._heap(j.job.cargo, stop, at + 1.4)];
     for (const m of l) this.gone.push({ m, t: 14 });
   }
 }
