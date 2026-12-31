@@ -7,7 +7,9 @@ Drive for hire around a little Pune, in your browser. Take a yellow taxi and mov
 ## Ways to play
 
 - **People OK**: the yellow taxi. A late student wants speed, Aaji wants a smooth ride, and Mr. Kulkarni is on a call and wants both. The shift ends with a trip that carries Mr. Kulkarni and a pot of kadhi together.
-- **Cargo OK**: the truck. Misal slops over in hard corners, the Ganpati idol hates bumps, and the firecrackers go off if you jolt them.
+- **Cargo OK**: the truck. Misal slops over in hard corners, the Ganpati idol hates bumps, and the firecrackers go off if you jolt them. Hens hate the horn, and marigolds blow away at speed.
+
+There are 22 kinds of passengers and 19 loads. Who waits, where, where they are going, the fare and the odd twist (in a hurry, no change, just ate six vada pavs) are drawn afresh for every shift, and the last ones do not come straight back. Several wait at once with the fare shown, so you choose.
 
 A shift is two trips in the city and one long drive out of town: to Sinhagad, Lonavala, Jejuri, Alandi, Chakan, Saswad or the jatra. Somebody out there wants a ride back, so nobody drives home empty.
 
@@ -26,7 +28,7 @@ The city keeps itself busy: crowds, stalls, shop signs, rickshaw stands, a dhol-
 | Back on the road | R | B |
 | Pause | Esc | Start |
 
-On a phone, hold it sideways and pick one of four layouts in Settings: slide to steer, steering wheel, tilt, or two-thumb buttons. The car goes by itself and slows down for the next stop.
+On a phone, hold it sideways and pick one of four layouts in Settings: slide to steer, steering wheel, tilt, or two-thumb buttons. A lever on the right sets the speed; the car holds it and slows down for the next stop. A mark on the lever shows the fastest the customer can stand.
 
 ## Running it yourself
 
@@ -55,10 +57,10 @@ The island is Pune district at 1:32. Its coast is the district's border, the riv
 | Files in `src/` | What they do |
 |---|---|
 | `main.js`, `ui.js`, `hud.js`, `map.js` | App shell, menus, driving display, map screen |
-| `jobs.js`, `hire.js` | Passengers, loads, places and scoring; the shift itself |
+| `folk.js`, `jobs.js`, `hire.js` | Passengers and loads with their lines; places, drawing and scoring; the shift itself |
 | `car.js`, `crash.js`, `traffic.js`, `nav.js` | Driving model, collisions, traffic, GPS |
 | `worlddef.js`, `pune.js`, `world.js`, `towns.js` | The island: layout, map data, scene, places out of town |
-| `citylife.js`, `figures.js`, `beasts.js`, `loads.js`, `vehicles.js` | Street life; people; animals; cargo; everything with wheels |
+| `citylife.js`, `figures.js`, `beasts.js`, `loads.js`, `freight.js`, `vehicles.js` | Street life; people; animals; cargo; everything with wheels |
 | `clay.js`, `sculpt.js`, `body.js`, `decals.js`, `troop.js` | The modelling tools: smooth shapes at three levels of detail, one skin over a set of bones, bodies and faces, lettering, and drawing crowds of them |
 | `data.js`, `save.js` | The two vehicles and the regions; what is kept between visits |
 | `input.js`, `touch.js`, `audio.js`, `carmodel.js`, `fx.js` | Controls, sound, car models, effects |

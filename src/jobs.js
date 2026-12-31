@@ -3,6 +3,9 @@
 import { SURFACE } from './car.js';
 import { clamp, clamp01, damp } from './util.js';
 import { roads, waterAt, inland, cityDist, FAIR } from './worlddef.js';
+import { PEOPLE, CARGO } from './folk.js';
+
+export { PEOPLE, CARGO };
 
 // --- places ------------------------------------------------------------------------------------------
 // Real spots in Pune, put on the map with the same projection as the coast and rivers (tools/make-map.py)
@@ -99,178 +102,106 @@ export const TOWNS = (() => {
 })();
 for (const t of TOWNS) STOP[t.id] = t;
 
-// --- passengers --------------------------------------------------------------------------------------
+// --- jobs --------------------------------------------------------------------------------------------
 /*
- * Passenger numbers
- *   time   how many times the expected ride they can stand before patience runs out by itself
- *   sway   cornering and braking, m/s², that they put up with
- *   upset  patience lost per second for each m/s² over that
- *   hit    patience lost in a full-speed crash
- *   fast   km/h above which they get nervous (0 = never)
- *   thrill patience won back by near misses and slides
- *   horn   patience lost to every toot too many; below zero, they enjoy it
- *   looks  who stands at the kerb: [figure, variation, metres along]
- */
-export const PEOPLE = {
-  student: {
-    name: 'Omkar', who: 'Late student', look: 'student', wants: 'Fast!', color: '#4aa3ff',
-    time: 1.75, sway: 99, upset: 0, hit: 9, fast: 0, thrill: 5, horn: 0,
-    say: {
-      hail: 'Exam in ten minutes! Jaaycha ka?', start: 'Chala, lavkar! Fast!', near: ['Ek number, dada!', 'So close!', 'Best driver in Pune!'], slide: ['Wooohoo!', 'Do that again!'],
-      hit: ['Arre! My notes!', 'Never mind, keep going!'], slow: ['Dada, my grandmother walks faster.', 'Is this the scenic route?'], low: 'I will fail. I will actually fail.', horn: ['Louder!'],
-      3: 'Made it! You are a legend.', 2: 'Just in time. Thanks, dada!', 1: 'The exam has started…', 0: 'Forget it, I will run!',
-    },
-  },
-  aaji: {
-    name: 'Sushila Aaji', who: 'Everybody\'s grandmother', look: 'aaji', wants: 'Smooth and slow', color: '#7fd06a',
-    time: 7, sway: 4.4, upset: 4, hit: 34, fast: 62, thrill: 0, horn: 3,
-    say: {
-      hail: 'Beta, will you drive nicely?', start: 'Savkash, hā. No hurry at all.', sway: ['Savkash!', 'Aga bai! My bangles!', 'Is this a rickshaw or a swing?'], bump: ['Oof! My back!', 'Did you find every pothole?'],
-      hit: ['Are bapre!', 'Who gave you a licence?'], fast: ['Is something chasing us?', 'Slowly, beta, slowly!'], low: 'I am telling your mother.', horn: ['Why the noise? Nobody is deaf.'], calm: ['Now this is driving.', 'Such a good boy.'],
-      3: 'Very nice! Here, take a laddu.', 2: 'Fine, fine. Eat something, you look thin.', 1: 'Next time I take the bus.', 0: 'Stop! I will walk!',
-    },
-  },
-  office: {
-    name: 'Mr. Kulkarni', who: 'On an important call', look: 'office', wants: 'Quick but quiet', color: '#ffb03a',
-    time: 2.5, sway: 7, upset: 3.5, hit: 20, fast: 0, thrill: 0, horn: 7,
-    say: {
-      hail: 'Yes, yes, I am nearly there… Jaaycha ka?', start: 'Two minutes away, boss. (Drive!)', sway: ['Sorry sir, it is the network.', 'I dropped my phone!'], bump: ['That noise? Construction, sir.'],
-      hit: ['No sir, that was not a crash.', 'Careful! This is my good shirt!'], slow: ['They have started without me.'], near: ['I saw nothing.'], low: 'I am emailing the taxi union.', horn: ['Shh! I am on a call!'],
-      3: 'On time! Keep the change.', 2: 'Hmm. Acceptable.', 1: 'My boss heard everything.', 0: 'Enough! I will book an app cab.',
-    },
-  },
-  family: {
-    name: 'The Joshi family', who: 'Off on a picnic', look: 'shirt', looks: [['shirt', 2, 0], ['sari', 1, 1.1], ['kid', 0, 2], ['kid', 1, -0.9]], wants: 'A comfortable long drive', color: '#ff8fab',
-    time: 3.4, sway: 5.6, upset: 3, hit: 24, fast: 96, thrill: 0, horn: 4,
-    say: {
-      hail: 'All four of us, and the tiffin. Picnic!', start: 'Bye bye, Pune! Are we there yet?', sway: ['Baba, I feel sick!', 'The tiffin is open!', 'Hold on to Chintu!'], bump: ['Again! Again!', 'My tea!'],
-      hit: ['Is everybody all right?', 'Not in front of the children!'], fast: ['Aho, tell him to slow down.'], low: 'We should have taken the train.', horn: ['Chintu, do not copy him.'], calm: ['Look, sugarcane!', 'I spy with my little eye…', 'Anyone for bhel?'],
-      3: 'Best picnic ever! Take some bhel.', 2: 'Lovely. Chintu, say thank you.', 1: 'Next time, the train.', 0: 'Stop, stop! Chintu is going to be sick!',
-    },
-  },
-  groom: {
-    name: 'Sagar', who: 'Late for his own wedding', look: 'groom', looks: [['groom', 0, 0], ['kurta', 1, 1.1]], wants: 'Fast! But mind the turban', color: '#ffc83d',
-    time: 1.8, sway: 8.4, upset: 3, hit: 17, fast: 0, thrill: 4, horn: 0,
-    say: {
-      hail: 'My wedding started ten minutes ago!', start: 'Go! She will marry the caterer!', near: ['Ha! Like a film!', 'My horse was slower!'], slide: ['The turban! Mind the turban!'], sway: ['My pheta is slipping!'],
-      hit: ['Not the sherwani!', 'I need to arrive in one piece!'], slow: ['The priest is on his third chai.'], low: 'Her mother is calling. Again.', horn: ['Yes! Tell everybody!'],
-      3: 'Just in time! You must stay for the food.', 2: 'They are still singing. Phew!', 1: 'We missed the first half…', 0: 'I will take the horse!',
-    },
-  },
-  trekkers: {
-    name: 'Riya and Kabir', who: 'Hungry trekkers', look: 'trek', looks: [['trek', 0, 0], ['trek', 1, 1.1]], wants: 'Home before the misal runs out', color: '#69db7c',
-    time: 1.9, sway: 99, upset: 0, hit: 10, fast: 0, thrill: 5, horn: 0,
-    say: {
-      hail: 'Five hours up, and no bus down!', start: 'To the nearest misal. Fast!', near: ['Whoa! Scarier than the fort!', 'Again!'], slide: ['This beats trekking!'], hit: ['My knees have had worse.'], slow: ['We came down faster on foot.'],
-      low: 'I am eating the map.', horn: ['Echo point!'], 3: 'Legend! Misal is on us.', 2: 'Made it. I cannot feel my legs.', 1: 'The kitchen is closed…', 0: 'We will walk. We are used to it.',
-    },
-  },
-  farmer: {
-    name: 'Namdev Kaka', who: 'Vegetables for the market', look: 'farmer', wants: 'Steady: he has eggs', color: '#94d82d',
-    time: 4.6, sway: 5, upset: 3.6, hit: 30, fast: 80, thrill: 0, horn: 3,
-    say: {
-      hail: 'Ram Ram! Any room for me and my basket?', start: 'Easy now. There are eggs under the methi.', sway: ['The eggs, the eggs!', 'My bullocks corner better.'], bump: ['That was one egg.', 'Two eggs.'], hit: ['Omelette!'], fast: ['Is it raining, that you run?'],
-      low: 'There is more egg on me than in here.', horn: ['Even my buffalo is quieter.'], calm: ['Good rain this year.', 'You drive like a farmer. Good.'], 3: 'Not one broken! Take some brinjals.', 2: 'Most of them made it.', 1: 'Do you sell omelettes?', 0: 'Let me down. I will flag a tractor.',
-    },
-  },
-  dholi: {
-    name: 'Sunny', who: 'Dhol player, next show in town', look: 'dhol', wants: 'Speed and noise. Use the horn!', color: '#ff922b',
-    time: 1.9, sway: 99, upset: 0, hit: 9, fast: 0, thrill: 4, horn: -5,
-    say: {
-      hail: 'My pathak is starting without me!', start: 'Play the horn, I will play the dhol!', near: ['Dhin tak!', 'What timing!'], slide: ['Dha dha dhin!'], hit: ['Off the beat!'], slow: ['This is a lullaby.'], low: 'They have given my dhol to my cousin.', horn: ['Dhin!', 'Yes! With the beat!', 'Again! Dhin tak tak!'],
-      3: 'Ek number! Come and dance!', 2: 'I can hear them. Thanks!', 1: 'They are packing up…', 0: 'I will drum my way home!',
-    },
-  },
-};
-
-// --- cargo -------------------------------------------------------------------------------------------
-/*
- * Cargo numbers
- *   rim   how far the liquid may swing before it goes over the side (0 = not a liquid)
- *   sway  m/s² of cornering and braking it does not mind
- *   shake damage per second for a rough road
- *   hit   damage in a full-speed crash
- *   cool  condition won back per second while the ride is calm
- */
-export const CARGO = {
-  misal: { name: 'Hot misal', meter: 'Misal left', who: 'Kaku\'s misal stall', look: 'cook', wants: 'No hard corners: it sloshes', color: '#ff6a3a', rim: 0.27, spill: 100, sway: 99, upset: 0, shake: 1.6, hit: 26, cool: 0,
-    say: { hail: 'Forty plates of misal. Full to the top!', start: 'Take the corners gently!', sway: ['The rassa is going over!', 'Splash!', 'My shirt! My misal!'], bump: ['Slosh, slosh…'], hit: ['There goes the farsan!'], low: 'Is there any misal left?',
-      3: 'Every drop! Have a plate, extra spicy.', 2: 'A bit spilt. Add more pav.', 1: 'That is dry bhaji now.', 0: 'You have delivered an empty pot.' } },
-  idol: { name: 'Ganpati idol', meter: 'Idol safe', who: 'Tambe the sculptor', look: 'artist', wants: 'No bumps: mind cobbles and kerbs', color: '#ffc83d', rim: 0, spill: 0, sway: 4.9, upset: 3.6, shake: 9, hit: 46, cool: 0,
-    say: { hail: 'Three months of work. Please, no bumps.', start: 'Bappa is on board. Savkash!', sway: ['Hold him steady!', 'The garland is slipping!'], bump: ['Not over the bumps!', 'Go round it!'], hit: ['Careful with Bappa!'], low: 'I can hardly look.',
-      3: 'Perfect! Ganpati Bappa Morya!', 2: 'A small touch-up and he is ready.', 1: 'I will be painting all night.', 0: 'He needs to go back to the workshop.' } },
-  crackers: { name: 'Diwali firecrackers', meter: 'Calm', who: 'Fataka shop', look: 'shop', wants: 'Jolts light the fuse. Calm driving cools it', color: '#ff4b2b', rim: 0, spill: 0, sway: 3.7, upset: 11, shake: 7, hit: 62, cool: 5, boom: true,
-    say: { hail: 'Ten thousand rockets. What could go wrong?', start: 'Do not shake them. Really.', sway: ['What is that hissing?', 'Easy! EASY!'], bump: ['Something is ticking!'], hit: ['Why is it glowing?!'], low: 'It is going to blow! Slow down!', calm: ['Good, it is cooling down.'],
-      3: 'Not one spark! Happy Diwali!', 2: 'A little smoky, but fine.', 1: 'Why are they warm?', 0: 'I told you. Savkash.' } },
-  pots: { name: 'Clay water pots', meter: 'Pots whole', who: 'Kumbhar, the potter', look: 'artist', wants: 'Long way, thin clay: no bumps', color: '#e8895a', rim: 0, spill: 0, sway: 5, upset: 3, shake: 9, hit: 40, cool: 0,
-    say: { hail: 'Sixty matkas, straight from the kiln.', start: 'Listen for the clinking.', sway: ['Clink!', 'They are leaning!'], bump: ['Clink, clink…', 'That one had a name.'], hit: ['CRASH! Oh no.', 'There goes a dozen.'], low: 'Now it is a load of tiles.', calm: ['Not a sound. Lovely.'],
-      3: 'Every single one! Shabbas!', 2: 'A few chips. Nobody will see.', 1: 'We can sell them as flower pots.', 0: 'I asked for pots, not gravel.' } },
-  goats: { name: 'Four goats', meter: 'Goats calm', who: 'Chakan market', look: 'farmer', wants: 'They hate corners and crashes', color: '#c0a58a', rim: 0, spill: 0, sway: 4.2, upset: 5, shake: 3, hit: 30, cool: 2.4,
-    say: { hail: 'Sold in the city! They have never seen a truck.', start: 'Do not brake hard. They take it personally.', sway: ['Maaa!', 'MAAAA!', 'Raju is eating the rope!'], bump: ['Maa-a-a-a!'], hit: ['Maaa! (That was rude.)'], low: 'They are planning something.', calm: ['They are asleep. Shh.'],
-      3: 'Look, they like you!', 2: 'A bit dizzy, that is all.', 1: 'This one will need a holiday.', 0: 'They have jumped! All of them!' } },
-  haldi: { name: 'Haldi from Jejuri', meter: 'Haldi left', who: 'Bhandara trader', look: 'kurta', wants: 'Open sacks: every jolt is a cloud', color: '#ffd43b', rim: 0, spill: 0, sway: 5.2, upset: 4, shake: 7, hit: 32, cool: 0,
-    say: { hail: 'Finest turmeric. The sacks do not close.', start: 'Yelkot yelkot! Go gently.', sway: ['Achoo!', 'The road is turning yellow!'], bump: ['Poof!', 'I can taste it.'], hit: ['Poof! Sorry, everybody!'], low: 'Everything is yellow except the sacks.',
-      3: 'Pure gold! Jai Malhar!', 2: 'You look a bit yellow yourself.', 1: 'We could sweep it up…', 0: 'You have seasoned the whole highway.' } },
-  fruit: { name: 'Saswad sitaphal', meter: 'Fruit whole', who: 'Orchard at Saswad', look: 'farmer', wants: 'Ripe and soft: easy on the brakes', color: '#8ce99a', rim: 0, spill: 0, sway: 4.6, upset: 4, shake: 6, hit: 36, cool: 0,
-    say: { hail: 'Ripe today, jam tomorrow. Chala!', start: 'Softly. They bruise if you shout.', sway: ['One overboard!', 'They are rolling!'], bump: ['Squash.', 'That was a good one.'], hit: ['Milkshake!'], low: 'Do you have a spoon?',
-      3: 'Perfect! Take a box home.', 2: 'A few for the juice stall.', 1: 'It is all milkshake.', 0: 'This is just a wet crate.' } },
-  kadhi: { name: 'Pot of kadhi', meter: 'Kadhi left', look: 'aaji', wants: 'Do not spill it', color: '#ffe08a', rim: 0.44, spill: 55, sway: 99, upset: 0, shake: 1, hit: 24, cool: 0,
-    say: { sway: ['Mr. Kulkarni, hold the lid!', 'Kadhi on the seat!'], bump: ['Mind my kadhi!'], hit: ['My kadhi!'], low: 'Now it is only a spoonful.', 0: 'My poor kadhi.' } },
-};
-
-/*
- * Jobs. A shift is two in the city and one out of town, all offered together. Whoever reaches the far end is
- * offered a fare back (see `back`), and a people shift closes with the shared ride.
+ * A shift is two rides in the city and one out of town. Several customers wait at once, and the driver picks.
+ * Whoever reaches the far end is offered a fare back, and a people shift can close with a shared ride.
+ * Who waits, where, for where, for how much and with what twist is drawn afresh every time; `recent` remembers
+ * what has just been seen, so that it stays away for a while.
  */
 export const JOBS = {
   people: {
-    city: [
-      { id: 'student', person: 'student', from: 'fc', to: ['vimannagar', 'hadapsar', 'katraj'], base: 60 },
-      { id: 'aaji', person: 'aaji', from: 'sadashiv', to: ['aundh', 'kharadi', 'hadapsar'], base: 70 },
-      { id: 'office', person: 'office', from: 'station', to: ['kothrud', 'aundh', 'katraj'], base: 70 },
-    ],
-    out: [
-      { id: 'family', person: 'family', from: 'swargate', to: ['sinhagad', 'jatra', 'lonavala'], base: 140 },
-      { id: 'groom', person: 'groom', from: 'camp', to: ['saswad', 'alandi', 'jejuri'], base: 160 },
-    ],
-    back: {
-      trekkers: { id: 'trekkers', person: 'trekkers', to: ['fc', 'kothrud', 'station'], base: 110 },
-      farmer: { id: 'farmer', person: 'farmer', to: ['camp', 'station', 'hadapsar'], base: 120 },
-      dholi: { id: 'dholi', person: 'dholi', to: ['wada', 'sadashiv', 'camp'], base: 110 },
-    },
-    at: { sinhagad: 'trekkers', lonavala: 'trekkers', jatra: 'dholi', saswad: 'farmer', alandi: 'farmer', jejuri: 'dholi', chakan: 'farmer' },
-    last: { id: 'mixed', person: 'office', cargo: 'kadhi', last: true, title: 'Shared ride', from: 'swargate', to: ['vimannagar', 'aundh', 'kothrud'], base: 120,
-      hail: 'Mr. Kulkarni is late, and Aaji has a full pot of kadhi. They will share.', wants: 'Quick for him, gentle for the kadhi' },
+    city: [['student', 60], ['aaji', 70], ['office', 70], ['rules', 75], ['vlogger', 65], ['sleeper', 80], ['team', 75], ['shopper', 80], ['dancer', 85], ['doctor', 95], ['couple', 75]],
+    out: [['family', 140, ['sinhagad', 'jatra', 'lonavala', 'alandi']], ['groom', 160, ['saswad', 'alandi', 'jejuri', 'chakan']], ['band', 170, ['saswad', 'jejuri', 'chakan', 'jatra']], ['warkari', 130, ['alandi', 'jejuri', 'saswad']], ['newlyweds', 170, ['lonavala', 'sinhagad']]],
+    back: [['trekkers', 110, ['sinhagad', 'lonavala']], ['farmer', 120, ['saswad', 'alandi', 'chakan', 'jejuri', 'sinhagad']], ['dholi', 110, ['jatra', 'jejuri', 'alandi']], ['fair', 120, ['jatra']], ['guests', 130, ['saswad', 'chakan', 'lonavala', 'jatra']], ['warkari', 110, ['alandi', 'jejuri']]],
+    last: ['office', 'student', 'rules', 'sleeper', 'shopper', 'vlogger'],
   },
   cargo: {
-    city: [
-      { id: 'misal', cargo: 'misal', from: 'sadashiv', to: ['vimannagar', 'hadapsar', 'aundh'], base: 160 },
-      { id: 'crackers', cargo: 'crackers', from: 'wada', to: ['kharadi', 'aundh', 'vimannagar'], base: 260 },
-      { id: 'idol', cargo: 'idol', from: 'swargate', to: ['aundh', 'vimannagar', 'kothrud'], base: 220 },
-    ],
-    out: [{ id: 'pots', cargo: 'pots', from: 'camp', to: ['chakan', 'jejuri', 'saswad'], base: 240 }],
-    back: {
-      goats: { id: 'goats', cargo: 'goats', to: ['hadapsar', 'camp', 'station'], base: 220 },
-      haldi: { id: 'haldi', cargo: 'haldi', to: ['wada', 'sadashiv', 'station'], base: 230 },
-      fruit: { id: 'fruit', cargo: 'fruit', to: ['camp', 'kothrud', 'fc'], base: 230 },
-    },
-    at: { chakan: 'goats', jejuri: 'haldi', saswad: 'fruit' },
+    city: [['misal', 160], ['crackers', 260], ['idol', 220], ['cake', 250], ['bangles', 210], ['speakers', 200], ['milk', 170], ['flowers', 170], ['house', 190], ['hens', 180]],
+    out: [['pots', 240], ['speakers', 250, ['jatra', 'alandi', 'jejuri', 'saswad']], ['cake', 300, ['saswad', 'alandi', 'jatra', 'chakan']], ['house', 250], ['hens', 240, ['chakan', 'jatra', 'saswad', 'lonavala']], ['idol', 280, ['jatra', 'saswad', 'chakan', 'jejuri']], ['bangles', 260, ['jatra', 'jejuri', 'alandi']], ['milk', 230], ['flowers', 230, ['jejuri', 'alandi', 'jatra', 'saswad']], ['crackers', 320, ['jatra', 'chakan', 'saswad', 'lonavala']]],
+    back: [['goats', 220, ['chakan', 'jatra']], ['onions', 220, ['chakan', 'saswad']], ['haldi', 230, ['jejuri']], ['fruit', 230, ['saswad', 'jejuri']], ['dahi', 220, ['sinhagad']], ['chikki', 240, ['lonavala']], ['balloons', 210, ['jatra']], ['flowers', 210, ['alandi', 'jejuri']], ['pots', 220, ['sinhagad', 'alandi']], ['hens', 220, ['lonavala']]],
   },
 };
-/** What the nth shift starts with: a different one of the three city jobs sits out each time. */
-export function shiftJobs(kind, n = 0) {
-  const J = JOBS[kind], skip = (n + 2) % J.city.length;
-  return [...J.city.filter((_, i) => i !== skip), { ...J.out[n % J.out.length], out: true }, ...(J.last ? [J.last] : [])];
+export const OFFER = { city: 3, out: 2 }, NEED = { city: 2, out: 1 }; // how many wait, and how many make a shift
+
+/*
+ * Twists. pay and tip multiply the money, quick the bonus for a prompt delivery; fix() changes the customer.
+ * fits() keeps them to people and loads that they make sense for.
+ */
+export const TWISTS = {
+  people: [
+    { id: 'rush', text: 'In a real hurry: pays half as much again', pay: 1.5, fix: (p) => ({ time: p.time * 0.85 }) },
+    { id: 'haggle', text: 'Bargained the fare down, but tips well', pay: 0.75, tip: 2.2 },
+    { id: 'lucky', text: 'Won the office lottery: double tips today', tip: 2 },
+    { id: 'head', text: 'Has a headache: no horn, please', pay: 1.25, fits: (p) => p.horn >= 0, fix: () => ({ horn: 14 }) },
+    { id: 'vada', text: 'Just ate six vada pavs: careful in the bends', pay: 1.35, fits: (p) => p.thrill < 2 && p.sway < 90, fix: (p) => ({ sway: p.sway * 0.88, upset: p.upset * 1.15 }) },
+    { id: 'pothole', text: 'Bad back: a knock costs double', pay: 1.3, fits: (p) => p.hit > 15, fix: (p) => ({ hit: p.hit * 1.7 }) },
+    { id: 'chatty', text: 'In a very good mood: forgives a lot', fix: (p) => ({ time: p.time * 1.25, hit: p.hit * 0.7 }) },
+  ],
+  cargo: [
+    { id: 'high', text: 'Stacked too high: pays extra for steady hands', pay: 1.4, fix: (c) => (c.rim ? { rim: c.rim * 0.9 } : { sway: c.sway * 0.9 }) },
+    { id: 'opening', text: 'The shop opens soon: double bonus for being quick', quick: 2 },
+    { id: 'ropes', text: 'Old ropes: a knock costs double', pay: 1.3, fix: (c) => ({ hit: c.hit * 1.7 }) },
+    { id: 'half', text: 'Only half a load: easy work, smaller fare', pay: 0.75, fix: (c) => (c.rim ? { rim: c.rim * 1.25 } : { sway: c.sway * 1.2, hit: c.hit * 0.7 }) },
+    { id: 'vip', text: 'For a very important wedding: double tip', tip: 2 },
+  ],
+};
+
+const crow = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+/** Neither a hop nor a trek. */
+export const inTown = (a, b) => { const d = crow(a, b); return d > 190 && d < 480; };
+/** One at random of those not seen since the last shift began; failing that, of the half seen longest ago. */
+function draw(list, name, recent, rnd) {
+  const age = list.map((q) => [q, recent.lastIndexOf(name(q))]).sort((a, b) => a[1] - b[1]), last = recent.lastIndexOf('|', recent.lastIndexOf('|') - 1), fresh = age.filter((a) => a[1] < Math.max(0, last)), from = fresh.length ? fresh.slice(0, Math.max(2, Math.ceil(fresh.length * 0.7))) : age.slice(0, Math.max(1, Math.ceil(list.length / 2)));
+  return from[Math.floor(rnd() * from.length)][0];
 }
+
+/** Fills in one job: who exactly, what they say, how much, and what is different about them today. */
+function makeJob(kind, group, id, base, from, to, recent, rnd) {
+  const one = (v) => (Array.isArray(v) ? v[Math.floor(rnd() * v.length)] : v), j = { id: `${group}-${id}`, group, base, from, to, rate: 0.9 + rnd() * 0.35 };
+  if (kind === 'people') { j.person = id; const f = draw(PEOPLE[id].faces, (q) => 'is:' + q[0], recent, rnd); j.name = f[0]; j.looks = f.slice(1); j.hail = draw([].concat(PEOPLE[id].say.hail), (q) => q, [], rnd); } else { j.cargo = id; const f = one(CARGO[id].from); j.giver = f; j.hail = one(CARGO[id].say.hail); }
+  if (rnd() < 0.5) {
+    const S = kind === 'people' ? PEOPLE[id] : CARGO[id], t = draw(TWISTS[kind].filter((q) => !q.fits || q.fits(S)), (q) => 'twist:' + q.id, recent, rnd);
+    j.twist = t.id; recent.push('twist:' + t.id);
+  }
+  recent.push(id); if (j.name) recent.push('is:' + j.name);
+  return j;
+}
+
+/**
+ * Who is waiting when a shift starts. `recent` is a list of names, oldest first; it is added to.
+ * No two wait at the same corner, and nothing turns up twice in one shift.
+ */
+export function newShift(kind, recent = [], rnd = Math.random) {
+  const J = JOBS[kind], out = [], taken = new Set(), spots = new Set(); recent.push('|');
+  const place = (list, tag) => { const p = draw(list, (s) => tag + s.id, recent, rnd); recent.push(tag + p.id); return p; };
+  for (const group of ['city', 'out']) for (let n = 0; n < OFFER[group]; n++) {
+    const [id, base, towns] = draw(J[group].filter((q) => !taken.has(q[0])), (q) => q[0], recent, rnd); taken.add(id);
+    const from = place(STOPS.filter((s) => !spots.has(s.id) && (group === 'out' || STOPS.filter((t) => inTown(s, t)).length > 2)), 'at:'); spots.add(from.id);
+    const to = place(group === 'out' ? TOWNS.filter((t) => (!towns || towns.includes(t.id)) && !out.some((j) => j.to === t.id)) : STOPS.filter((s) => inTown(from, s) && !out.some((j) => j.to === s.id)), 'to:');
+    out.push(makeJob(kind, group, id, base, from.id, to.id, recent, rnd));
+  }
+  if (J.last && rnd() < 0.7) {
+    const id = draw(J.last.filter((q) => !taken.has(q)), (q) => 'last:' + q, recent, rnd), from = place(STOPS.filter((s) => STOPS.some((t) => inTown(s, t))), 'at:'), to = place(STOPS.filter((s) => inTown(from, s)), 'to:');
+    const j = makeJob(kind, 'last', id, 130, from.id, to.id, recent, rnd); recent.push('last:' + id);
+    out.push({ ...j, twist: undefined, last: true, cargo: 'kadhi', title: 'Shared ride', hail: `${j.name} will share with Sushila Aaji. She has a full pot of kadhi.`, wants: `${PEOPLE[id].wants.replace(/[.!]$/, '')}. And do not spill the kadhi` });
+  }
+  if (recent.length > 160) recent.splice(0, recent.length - 160);
+  return out;
+}
+
 /** The fare waiting where an out-of-town job ended. */
-export function returnJob(kind, town) {
-  const J = JOBS[kind], b = J.back[J.at[town]];
-  return b && { ...b, from: town, back: true };
+export function returnJob(kind, town, recent = [], rnd = Math.random) {
+  const [id, base] = draw(JOBS[kind].back.filter((q) => q[2].includes(town)), (q) => q[0], recent, rnd), to = draw(STOPS, (s) => 'to:' + s.id, recent, rnd);
+  recent.push('to:' + to.id);
+  return { ...makeJob(kind, 'back', id, base, town, to.id, recent, rnd), back: true };
 }
-export const jobTitle = (j) => j.title || (j.person ? PEOPLE[j.person].name : CARGO[j.cargo].name);
-export const jobColor = (j) => (j.cargo && !j.person ? CARGO[j.cargo] : j.cargo ? CARGO[j.cargo] : PEOPLE[j.person]).color;
+export const twistOf = (j) => (j.twist ? TWISTS[j.person ? 'people' : 'cargo'].find((t) => t.id === j.twist) : null);
+export const jobTitle = (j) => j.title || (j.person ? j.name : CARGO[j.cargo].name);
+export const jobColor = (j) => (j.cargo ? CARGO[j.cargo] : PEOPLE[j.person]).color;
 export const jobWants = (j) => j.wants || (j.person ? PEOPLE[j.person] : CARGO[j.cargo]).wants;
-export const jobHail = (j) => j.hail || (j.person ? PEOPLE[j.person] : CARGO[j.cargo]).say.hail;
+/** What a job pays for a route of dist metres, before tips. */
+export const fareFor = (j, dist) => Math.round(((j.base + dist * 0.12) * j.rate * (twistOf(j)?.pay || 1)) / 5) * 5;
 
 /** Seconds a good, unhurried driver needs. Long trips are mostly open road, where they go faster. */
 export const parTime = (dist, truck = false) => 8 + Math.min(dist, 700) / (truck ? 9 : 11.5) + Math.max(0, dist - 700) / (truck ? 13 : 17);
@@ -281,8 +212,9 @@ export class Trip {
   /** @param dist length of the route in metres */
   constructor(job, dist) {
     this.job = job; this.dist = dist;
-    this.p = job.person ? PEOPLE[job.person] : null;
-    this.c = job.cargo ? CARGO[job.cargo] : null;
+    const t = (this.twist = twistOf(job)), dress = (q) => ({ ...q, ...(t?.fix ? t.fix(q) : null) });
+    this.p = job.person ? { ...dress(PEOPLE[job.person]), name: job.name || PEOPLE[job.person].name } : null;
+    this.c = job.cargo ? { ...(job.person ? CARGO[job.cargo] : dress(CARGO[job.cargo])), who: (job.giver || CARGO[job.cargo].from[0])[0] } : null;
     this.par = parTime(dist, !this.p);
     this.t = 0;
     this.patience = 100; this.load = 100;
@@ -301,7 +233,9 @@ export class Trip {
     const src = [this.p, this.c].filter((q) => q?.say[key]);
     if (!src.length) return false;
     const q = src[Math.floor(Math.random() * src.length)];
-    this.lines.push({ who: q === this.c && this.p ? 'Sushila Aaji' : q.who && !this.p ? q.who : q.name, text: pick(q.say[key]) });
+    // Not the same words twice running.
+    let text = pick(q.say[key]); if (text === this.said[key]) text = pick(q.say[key]); this.said[key] = text;
+    this.lines.push({ who: q === this.c ? q.who : q.name, text });
     this.quiet = 3.6;
     return true;
   }
@@ -351,6 +285,8 @@ export class Trip {
         this.spilling = over > 0;
         if (over > 0) { d += c.spill * over * (0.35 + this.load / 150); if (over > 0.03) this.say('sway'); }
       } else if (force > c.sway) { d += (force - c.sway) * c.upset; if (force > c.sway + 0.8) this.say('sway'); }
+      if (c.wind && kmh > c.wind) { d += 2.5 + (kmh - c.wind) * 0.35; this.say('fast'); }
+      this.blowing = !!c.wind && kmh > c.wind;
       if (c.cool && this.calm > 0.6) { d -= c.cool; if (this.calm > 4 && this.calm < 4.05 && this.load < 80) this.say('calm'); }
       this.load = clamp(this.load - d * dt, 0, 100);
       if (this.load <= 0) this.over = c.boom ? 'boom' : 'ruined';
@@ -381,6 +317,7 @@ export class Trip {
   }
   /** One toot is manners, a tune is a nuisance. */
   horn() {
+    if (!this.over && this.c?.horn) { this.load = Math.max(0, this.load - this.c.horn); this.calm = 0; this.say('horn', true); }
     if (this.over || !this.p) return;
     this.horns++;
     if (this.p.horn < 0) { this.patience = Math.min(100, this.patience - (this.horns < 3 ? this.p.horn : 0)); this.say('horn'); return; }
@@ -397,16 +334,17 @@ export class Trip {
   /** Share of the quick-delivery bonus still to be had: cargo is not on a clock, but dawdling costs. */
   get prompt() { return clamp01(1 - (this.t - this.par * 1.1) / (this.par * 1.1)); }
 
+  /** The price agreed at the kerb. */
+  get fare() { return this.job.fare ?? fareFor(this.job, this.dist); }
+  /** The speed above which somebody or something suffers, km/h. */
+  get limit() { return Math.min(this.p?.fast || 999, this.c?.wind || 999) % 999; }
   /** What the customer pays. */
   pay() {
     if (this.over) return { fare: 0, tip: 0, quick: 0, style: 0, total: 0 };
-    const fare = Math.round((this.job.base + this.dist * 0.12) / 5) * 5;
-    const tip = Math.round((fare * [0, 0, 0.3, 0.8][this.stars]) / 5) * 5;
-    const quick = this.c ? Math.round((fare * 0.5 * this.prompt) / 5) * 5 : 0;
+    const { fare } = this, w = this.twist;
+    const tip = Math.round((fare * [0, 0, 0.3, 0.8][this.stars] * (w?.tip || 1)) / 5) * 5;
+    const quick = this.c ? Math.round((fare * 0.5 * this.prompt * (w?.quick || 1)) / 5) * 5 : 0;
     const style = Math.round(this.style / 5) * 5;
     return { fare, tip, quick, style, total: fare + tip + quick + style };
   }
 }
-
-/** Where a job goes this time. `n` varies it from shift to shift; out of town, every place gets its turn. */
-export function destination(job, n = 0) { return STOP[job.to[(job.out && job.person ? n >> 1 : n) % job.to.length]]; }

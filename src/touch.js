@@ -1,6 +1,7 @@
 // On-screen controls for phones. Four layouts: slide, wheel, tilt and buttons.
 import { clamp } from './util.js';
 import { save } from './save.js';
+import { speedOf, speedUnit } from './hud.js';
 
 export const TOUCH_LAYOUTS = {
   slide: ['Slide', 'Drag anywhere on the left to steer'],
@@ -23,6 +24,7 @@ export class TouchControls {
     this.active = false;
     this.state = { steer: 0, throttle: 0, brake: 0, hand: false, back: false };
     this.tilt = 0; this.tiltZero = null;
+    this.top = 110; this.cruise = 45; // km/h on the speed lever; at the top there is no limit
     this._onTilt = (e) => this._orient(e);
     // Stops iOS from zooming, scrolling or showing the callout while playing.
     root.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -53,7 +55,7 @@ export class TouchControls {
     const L = this.layout, auto = save.settings.autoGas;
     removeEventListener('deviceorientation', this._onTilt);
     this.release();
-    const gas = auto ? '' : '<div class="pedal gas" data-hold="throttle"><i></i><b>GAS</b></div>';
+    const gas = auto ? '<div class="lever" role="slider" aria-label="Speed"><i class="fill"></i><i class="limit" hidden></i><span class="ticks"></span><div class="knob"><b></b><em></em></div></div>' : '<div class="pedal gas" data-hold="throttle"><i></i><b>GAS</b></div>';
     const left = {
       slide: '<div class="slide-zone"><div class="slide-track"><div class="slide-knob"></div></div></div>',
       wheel: '<div class="wheel-zone"><div class="wheel"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42"/><path d="M50 50 12 44M50 50l38-6M50 50v40"/><circle class="hub" cx="50" cy="50" r="12"/><path class="mark" d="M50 3v11"/></svg></div></div>',
@@ -71,6 +73,7 @@ export class TouchControls {
     if (L === 'wheel') this._wheel(this.root.querySelector('.wheel-zone'));
     if (L === 'tilt') addEventListener('deviceorientation', this._onTilt);
     this.state.throttle = auto ? 1 : 0;
+    if (auto) this._lever(this.root.querySelector('.lever'));
     this.input.lastDevice = 'touch';
   }
 
@@ -80,13 +83,52 @@ export class TouchControls {
       el.classList.toggle('on', on);
       const s = this.state;
       if (key === 'left' || key === 'right') { this.hold[key] = on ? 1 : 0; s.steer = this.hold.right - this.hold.left; } else if (key === 'hand') s.hand = on;
-      else if (key === 'brake') { s.brake = on ? 1 : 0; if (save.settings.autoGas) s.throttle = on ? 0 : 1; } else s[key] = on ? 1 : 0;
+      else if (key === 'brake') { this._press(on); if (save.settings.autoGas) s.throttle = on ? 0 : 1; } else s[key] = on ? 1 : 0;
     };
     el.addEventListener('pointerdown', (e) => { ids.add(e.pointerId); try { el.setPointerCapture(e.pointerId); } catch { /* synthetic */ } set(true); });
     const up = (e) => { ids.delete(e.pointerId); if (!ids.size) set(false); };
     el.addEventListener('pointerup', up);
     el.addEventListener('pointercancel', up);
     el.addEventListener('lostpointercapture', up);
+  }
+
+  /** The brake bites harder the longer it is held, so a tap only slows down. */
+  _press(on) {
+    cancelAnimationFrame(this.pressing);
+    if (!on) { this.state.brake = 0; return; }
+    const t0 = performance.now(), step = () => { this.state.brake = Math.min(1, 0.35 + (performance.now() - t0) / 650); if (this.state.brake < 1) this.pressing = requestAnimationFrame(step); };
+    step();
+  }
+
+  /** The speed lever: slide it anywhere, and the car keeps to it. */
+  _lever(el) {
+    let id = null, y0 = 0, c0 = 0, moved = false;
+    const pad = 26, room = () => el.clientHeight - pad * 2, at = (y) => (1 - clamp((y - el.getBoundingClientRect().top - pad) / room(), 0, 1)) * this.top;
+    el.querySelector('.ticks').innerHTML = [0, 0.25, 0.5, 0.75, 1].map((t) => `<u style="bottom:calc(${pad}px + (100% - ${pad * 2}px) * ${t})"></u>`).join('');
+    el.addEventListener('pointerdown', (e) => { if (id != null) return; id = e.pointerId; y0 = e.clientY; c0 = this.cruise; moved = false; try { el.setPointerCapture(id); } catch { /* synthetic */ } el.classList.add('on'); });
+    el.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== id || (!moved && Math.abs(e.clientY - y0) < 5)) return;
+      moved = true; this.setCruise(c0 - ((e.clientY - y0) / room()) * this.top, true);
+    });
+    // Without a slide, a tap sets the speed where the thumb is.
+    const up = (e) => { if (e.pointerId !== id) return; id = null; el.classList.remove('on'); if (!moved && e.type === 'pointerup') this.setCruise(at(e.clientY), true); };
+    for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(n, up);
+    this.setCruise(this.cruise); this.mark(this.limit, true);
+  }
+  /** Sets the speed to hold, km/h, in steps of five. */
+  setCruise(v, feel = false) {
+    const was = this.cruise; this.cruise = clamp(Math.round(v / 5) * 5, 0, this.top);
+    if (feel && was !== this.cruise && navigator.vibrate) try { navigator.vibrate(6); } catch { /* not allowed */ }
+    const el = this.root.querySelector('.lever'); if (!el) return;
+    const t = this.cruise / this.top; el.style.setProperty('--v', t);
+    el.querySelector('b').textContent = t === 1 ? 'MAX' : t ? Math.round(speedOf(this.cruise / 3.6)) : 'STOP'; el.querySelector('em').textContent = t && t < 1 ? speedUnit() : '';
+    el.classList.toggle('over', !!this.limit && this.cruise > this.limit); el.setAttribute('aria-valuenow', this.cruise);
+  }
+  /** Shows on the lever how fast this customer can stand; 0 for no limit. */
+  mark(kmh, force = false) {
+    if (kmh === this.limit && !force) return;
+    this.limit = kmh; const m = this.root.querySelector('.limit'); if (!m) return;
+    m.hidden = !kmh; m.style.setProperty('--at', Math.min(1, (kmh || 0) / this.top)); this.setCruise(this.cruise);
   }
 
   _slide(zone) {

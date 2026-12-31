@@ -64,9 +64,21 @@ export class PlayerView {
   control(path, s, dir) {
     const i = this.app.input.read(this.input), c = this.car.input;
     c.steer = i.steer; c.throttle = i.throttle; c.brake = i.brake; c.handbrake = i.handbrake;
+    this._cruise(c);
     const on = save.settings.assist ?? this.app.touchy;
     if (on && path) brakeAssist(this.car, c, path, s, dir);
     this._unstick(c);
+  }
+
+  /** Automatic acceleration holds the speed set on the lever, and gets there gently. */
+  _cruise(c) {
+    const { car } = this, t = this.app.touch;
+    if (!t?.active || !save.settings.autoGas || this.app.input.keys.size || c.brake > 0.05) return;
+    const want = t.cruise / 3.6, err = want - car.vf;
+    if (want < 0.5) { c.throttle = 0; c.brake = car.vf > 0.4 ? 0.4 : 0; return; }
+    if (t.cruise >= t.top) return; // all the way up: everything it has
+    c.throttle = clamp(0.16 + err * 0.3, 0, (car.spec.car.id === 'truck' ? 0.5 : 0.26) + want / 42);
+    c.brake = err < -1.2 ? clamp((-err - 1.2) * 0.07, 0, 0.42) : 0;
   }
 
   /** With automatic throttle nobody lets go of the gas, so back out of whatever the nose is stuck in. */

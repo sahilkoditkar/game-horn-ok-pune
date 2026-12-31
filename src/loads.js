@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { Clay, clayMat, folkMat } from './clay.js';
 import { tone } from './body.js';
 import { goat } from './beasts.js';
+import { FREIGHT, LOOSE, cream } from './freight.js';
 
 const FLOWER = ['#ff922b', '#ffd43b', '#ff922b', '#fffdf4'];
 const string = (c, f, n, r, cols = FLOWER) => { for (let i = 0; i < n; i++) c.ball(...f(i / (n - 1)), r, r, r, cols[i % cols.length], { seg: 8 }); };
@@ -192,8 +193,10 @@ const flock = []; const herd = (i) => (flock[i] ||= goat(i));
 const made = new Map(), get = (key, draw) => { if (!made.has(key)) { const c = new Clay(1); draw(c); made.set(key, c.geometry()); } return made.get(key); };
 export function cargoMesh(kind) {
   const g = new THREE.Group(), add = (geo, mat = clayMat()) => { const m = new THREE.Mesh(geo, mat); m.castShadow = true; g.add(m); return m; };
-  if (!DRAW[kind]) kind = 'crackers';
-  add(get(kind, DRAW[kind]));
+  const draw = DRAW[kind] || FREIGHT[kind] || DRAW.crackers;
+  add(get(kind, draw));
+  if (kind === 'milk') { g.surface = add(get('cream', cream)); g.surface.castShadow = false; g.surface.position.set(0, 0.72, 0.35); }
+  if (LOOSE[kind]) { g.pile = add(get(kind + '-pile', LOOSE[kind])); g.pile.geometry.setDrawRange(0, Infinity); g.balloons = kind === 'balloons'; }
   if (kind === 'misal') { g.surface = add(get('rassa', rassa)); g.surface.castShadow = false; g.surface.position.set(0, 0.72, 0.35); }
   if (kind === 'goats') g.goats = [[-0.42, 0.9, 0.2], [0.44, 0.35, 2.9], [-0.4, -0.55, -0.3], [0.42, -1.1, 0.5]].map(([x, z, h], i) => { const m = add(herd(i), folkMat()); m.position.set(x, 0.08, z); m.rotation.y = h; return m; });
   return g;
