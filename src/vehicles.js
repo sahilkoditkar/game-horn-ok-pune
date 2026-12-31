@@ -5,6 +5,7 @@ import { SKIN, tone, head, arm, legs, shirt, hips } from './body.js';
 import { topi, cap, flowers } from './figures.js';
 import { ox } from './beasts.js';
 import { canvasTex } from './textures.js';
+import { CAR } from './data.js';
 
 const FONT = '"Kohinoor Devanagari", "Nirmala UI", "Noto Sans Devanagari", "FreeSans", "Arial Narrow", Arial, sans-serif';
 
@@ -167,11 +168,11 @@ export function dressTaxi(c, car, side) {
 export const BED = { y: 1.02, z: -1.02, len: 3.7, wid: 1.92 };
 
 /** A medium truck with a painted open body: bigger than a tempo, smaller than a lorry. body: the paint the player chooses; c: everything else. */
-export function buildTruck(car, q = 1) {
+export function buildTruck(car, q = 1, all = null, tint = '#ffffff') {
   const L = car.len, W = car.wid / 2, r = car.wheel, wz = [car.wb / 2 + 0.25, -car.wb / 2 + 0.25], F = L / 2, B = -L / 2, back = 1.02;
-  const body = new Clay(q), c = new Clay(q), lights = new Clay(q), tails = new Clay(q);
+  const body = all || new Clay(q), c = all || new Clay(q), lights = all || new Clay(q), tails = all || new Clay(q);
   const top = 2.3, belt = 1.46;
-  body.as('paint').coach({ w: W * 2 - 0.06, front: F - 0.02, back, r: 0.2, rb: 0.07, trim: c, crown: 0.06, paint: () => '#ffffff',
+  body.as('paint').coach({ w: W * 2 - 0.06, front: F - 0.02, back, r: 0.2, rb: 0.07, trim: c, crown: 0.06, paint: () => tint,
     rows: [[0.6, 0.03], [0.68, 0], [1.3, 0], [belt, 0.012, 0.03], [1.9, 0.05, 0.13], [top - 0.1, 0.075, 0.2], [top - 0.03, 0.1, 0.24], [top, 0.17, 0.32]],
     arches: [[wz[0], r * 1.16, r + 0.02]],
     holes: [{ on: 'f', a: -W + 0.24, b: W - 0.24, y0: belt + 0.07, y1: 2.06 }, ...['l', 'r'].map((on) => ({ on, a: F - 0.42, b: back + 0.5, y0: belt + 0.05, y1: 2.04, open: true })), ...['l', 'r'].map((on) => ({ on, a: back + 0.4, b: back + 0.14, y0: belt + 0.05, y1: 2.04 })), { on: 'b', a: 0.55, b: -0.55, y0: 1.62, y1: 1.98 }] });
@@ -198,7 +199,7 @@ export function buildTruck(car, q = 1) {
     // Mudguards, flaps with a message, reflectors.
     c.as('plastic').sheet(c.seg(16, 6), 2, (u, v) => { const a = u * 2.7 + 0.22; return [s * (W - 0.02 - v * 0.34), r + Math.sin(a) * r * 1.2, wz[1] + Math.cos(a) * r * 1.2]; }, DARK, { out: [0, 1, 0] }).box(s * (W - 0.18), 0.13, wz[1] - r - 0.16, 0.34, 0.46, 0.02, '#101113', { r: 0.008 });
     c.art('nazar', s * (W - 0.18), 0.42, wz[1] - r - 0.174, 0.32, 0.07, Math.PI);
-    tails.box(s * (W - 0.18), 0.6, B - 0.035, 0.22, 0.13, 0.05, '#ffffff', { r: 0.02 }); c.as('lamp').box(s * (W - 0.4), 0.6, B - 0.035, 0.14, 0.13, 0.05, AMBER, { r: 0.02 });
+    tails.box(s * (W - 0.18), 0.6, B - 0.035, 0.22, 0.13, 0.05, all ? RED : '#ffffff', { r: 0.02 }); c.as('lamp').box(s * (W - 0.4), 0.6, B - 0.035, 0.14, 0.13, 0.05, AMBER, { r: 0.02 });
   }
   c.as('chrome').tube([[-W + 0.03, 0.56, F - 0.1, 0.07, 0.1], [-W + 0.2, 0.56, F + 0.05, 0.05, 0.11], [W - 0.2, 0.56, F + 0.05, 0.05, 0.11], [W - 0.03, 0.56, F - 0.1, 0.07, 0.1]], '#dfe4e7', { seg: 16, sub: 6 });
   c.art('mh12c', 0, 0.56, F + 0.108, 0.5, 0.12, 0); wiper(c, -0.55, belt + 0.06, F - 0.04, 0.36, 0.28); wiper(c, 0.1, belt + 0.06, F - 0.04, 0.36, 0.28);
@@ -226,11 +227,19 @@ export function buildTruck(car, q = 1) {
   c.art('peacock', 0, 1.8, z1 - 0.066, 0.76, 0.36, Math.PI).art('folk2', -0.68, 1.8, z1 - 0.066, 0.42, 0.34, Math.PI).art('folk3', 0.68, 1.8, z1 - 0.066, 0.42, 0.34, Math.PI);
   c.as('metal').box(0, 0.4, B - 0.02, W * 1.9, 0.17, 0.1, DARK, { r: 0.03 }); c.art('mh12c', 0, 0.68, B - 0.05, 0.46, 0.112, Math.PI);
   charm(c, 0, 0.34, F + 0.14); charm(c, W - 0.32, 0.72, B - 0.06);
+  if (all) {
+    // In traffic: one piece, wheels and all, with simpler painting.
+    for (const s of [-1, 1]) { wz.forEach((z, i) => c.tyre(s * (W - 0.03 - (i ? 0.15 : 0.13)), r, z, r, i ? 0.3 : 0.26, { rim: '#f2c230', side: s })); ['folk1', 'lotusrow', 'folk2'].forEach((a, i) => c.art(a, s * (W + 0.004), 1.31, z0 + len * (0.2 + i * 0.3), 0.8, 0.4, (s * Math.PI) / 2)); }
+    c.art('horn', 0, 1.31, z0 - 0.004, 1.2, 0.4, Math.PI); return null;
+  }
   const decals = [panel(W * 1.9, wall - 0.02, 0, 1.32, z0 - 0.004, Math.PI, tailArt), panel(W * 1.86, 0.16, 0, 0.485, B - 0.074, Math.PI, bumperArt), panel(W * 1.76, 0.29, 0, top + 0.215, back + 0.936, 0, crownArt)];
   for (const s of [-1, 1]) decals.push(panel(len - 0.14, wall - 0.05, s * (W + 0.003), 1.32, mid, (s * Math.PI) / 2, sideArt));
   const wheel = (w, side) => { const k = new Clay(q); k.tyre(0, 0, 0, r, w, { rim: '#f2c230', side, spin: false }); return k; };
   return { S: { wheel: 'rally' }, body, extra: c, lights, tails, decals, wz, r, outer: [W - 0.03, W - 0.01], wheel };
 }
+
+/** The same truck, for other drivers. */
+export function hireTruck(q, tint) { const c = new Clay(q); buildTruck(CAR.truck, q, c, tint); return c.geometry(); }
 
 // --- traffic -----------------------------------------------------------------------------------------------------------------
 /** Three wheels, black body, yellow hood. A parked one has nobody in it. */

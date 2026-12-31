@@ -21,6 +21,22 @@ export const PEOPLE = {
       3: ['Made it! You are a legend.', 'Two minutes early! That is a first.'], 2: 'Just in time. Thanks, dada!', 1: 'The exam has started…', 0: 'Forget it, I will run!',
     },
   },
+  guruji: {
+    who: 'Late for a puja', wants: 'On time, but the kalash is full', color: '#ffa94d', faces: [['Joshi Guruji', ['warkari', 0, 0]], ['Kelkar Guruji', ['kurta', 2, 0]]],
+    time: 3.1, sway: 5.6, upset: 3.2, hit: 26, fast: 0, thrill: 0, horn: 5,
+    say: {
+      hail: ['Three pujas before lunch. The first one began already.', 'The muhurta is at eleven sharp. It does not wait.'], start: ['Shubham bhavatu. Now, quickly!', 'Ganpati first, then second gear.'], sway: ['The holy water is on my dhoti!', 'Slowly, the coconut is loose!'], bump: ['Arre, the kumkum!'], hit: ['Hari Om! What was that?'], slow: ['Even the planets move faster.'], low: 'They have started with somebody else.', horn: ['The bell is for the temple.'], calm: ['Peaceful. Like a proper mantra.'],
+      3: 'Exactly on the muhurta! Have a modak.', 2: 'They kept the fire warm for me.', 1: 'I will do the short version.', 0: 'I shall walk, and chant about you.',
+    },
+  },
+  cousin: {
+    who: 'First time in Pune', wants: 'Slowly: there is so much to see', color: '#63e6be', faces: [['Cousin from Nagpur', ['shirt', 2, 0]], ['Mami from Latur', ['sari', 2, 0]], ['Two cousins from Akola', ['salwar', 2, 0], ['shirt', 1, 1]]],
+    time: 6, sway: 5.4, upset: 3, hit: 26, fast: 58, thrill: 0, horn: 0,
+    say: {
+      hail: ['Is this the real Pune? With the real signboards?', 'Show me everything! Except the traffic.'], start: ['Is that Shaniwar Wada? No? Is that?', 'Slowly, dada, I am making a list.'], fast: ['I missed that one! What was it?', 'Too fast! It is all a blur!'], sway: ['My camera is on the floor!'], bump: ['Is this road also historical?'], hit: ['Is this normal here?'], low: 'In Nagpur we have straight roads.', horn: ['Everyone is so friendly!'], calm: ['So many people on two wheels!', 'Even the shops close to sleep? Wonderful.'],
+      3: 'Best tour ever! And you did not even talk much.', 2: 'I saw half of it.', 1: 'I saw mostly the dashboard.', 0: 'I will take the bus. It has windows too.',
+    },
+  },
   aaji: {
     who: 'Everybody\'s grandmother', wants: 'Smooth and slow', color: '#7fd06a', faces: [['Sushila Aaji', ['aaji', 0, 0]], ['Kamal Aaji', ['aaji', 2, 0]], ['Aaji and Ajoba', ['aaji', 0, 0], ['kurta', 1, 1]]],
     time: 7, sway: 4.4, upset: 4, hit: 34, fast: 62, thrill: 0, horn: 3,
@@ -198,6 +214,7 @@ for (const p of Object.values(PEOPLE)) p.name = p.faces[0][0];
  *   cool  condition won back per second while the ride is calm
  *   wind  km/h above which it blows away
  *   horn  damage from every toot
+ *   melt  lost per second, whatever the driver does
  *   from  who hands it over: [who, figure, variation], one or more
  */
 const solid = { rim: 0, spill: 0, cool: 0 };
@@ -235,6 +252,18 @@ export const CARGO = {
   hens: { name: 'Sixty hens', meter: 'Hens calm', from: [['Hadapsar poultry', 'farmer', 0], ['Egg man', 'shirt', 1]], wants: 'Nervous: no horn, no jolts', color: '#ffa94d', ...solid, sway: 4.6, upset: 4.4, shake: 4, hit: 32, cool: 2, horn: 9,
     say: { hail: ['Sixty ladies. All of them have opinions.', 'They lay when they are happy. Keep them happy.'], start: 'Do NOT use the horn.', sway: ['Pa-KAAK!', 'Kok kok KOK!'], bump: ['Kok?', 'Somebody laid one. In shock.'], hit: ['PAKAAAK! Feathers everywhere!'], horn: ['PA-KAAAAK! I SAID NO HORN!', 'Now they are all shouting.'], low: 'They are digging a tunnel.', calm: ['Kok… kok… zzz.', 'One has laid an egg!'],
       3: 'Forty new eggs! They loved it.', 2: 'A bit ruffled.', 1: 'They want to speak to a lawyer.', 0: 'Sixty hens are now citizens of Pune.' } },
+  books: { name: 'Books from ABC', meter: 'Books in order', from: [['Appa Balwant Chowk bookshop', 'shop', 1], ['Second-hand bookseller', 'kurta', 2]], wants: 'Tall stacks: gentle corners', color: '#74c0fc', ...solid, sway: 5.0, upset: 4, shake: 4, hit: 34,
+    say: { hail: ['Nine hundred books. Alphabetical. For now.', 'Every exam guide in Maharashtra, second hand.'], start: 'Please, not one page out of order.', sway: ['There goes the letter K!', 'Volume two is leaving!'], bump: ['Flap.', 'Somebody lost the page.'], hit: ['The dictionaries! They have come undone!'], low: 'It is one very long book now.', calm: ['Shh. This is practically a library.'],
+      3: 'Still alphabetical! Take a novel.', 2: 'Close enough. Who reads the index?', 1: 'We will sell them by weight.', 0: 'Pune is reading. On the road.' } },
+  cycles: { name: 'Thirty cycles', meter: 'Cycles straight', from: [['Cycle shop', 'shop', 2], ['Old cycle mistri', 'shirt', 1]], wants: 'Tied by hope: no knocks', color: '#38d9a9', ...solid, sway: 5.8, upset: 3.6, shake: 6, hit: 50,
+    say: { hail: ['Once all of Pune was on these. Bring back the good days!', 'A full school order. Bells tested. All of them.'], start: 'Listen for the bells. Bells mean trouble.', sway: ['Tring tring!', 'One is trying to ride away!'], bump: ['Tring!'], hit: ['That was a wheel. Now it is an egg.'], low: 'We are delivering unicycles.', calm: ['Not one bell. Beautiful.'],
+      3: 'Thirty cycles, thirty round wheels!', 2: 'A little bend adds character.', 1: 'They only turn left now.', 0: 'Scrap dealer is next door, at least.' } },
+  ice: { name: 'Blocks of ice', meter: 'Ice left', from: [['Ice factory', 'shirt', 3], ['Barf-wala', 'cook', 1]], wants: 'It is melting: do not dawdle', color: '#a5d8ff', ...solid, sway: 6.0, upset: 3.4, shake: 3, hit: 30, melt: 0.12,
+    say: { hail: ['One tonne of ice, and it is thirty-eight degrees.', 'Every minute this gets easier to lift. That is bad.'], start: 'Quickly! It is already dripping!', sway: ['It is sliding! Everything is sliding!', 'Kulfi overboard!'], bump: ['Crack.'], hit: ['Crushed ice! We wanted blocks!'], low: 'We are delivering water.', calm: ['Drip… drip…'],
+      3: 'Still blocks! Take a gola.', 2: 'Good size for a sugarcane stall.', 1: 'It fits in one glass.', 0: 'Very clean truck, dada.' } },
+  sugarcane: { name: 'Sugarcane for the rasvanti', meter: 'Cane left', from: [['Rasvanti owner', 'kurta', 0], ['Cane farmer', 'farmer', 1]], wants: 'Long and loose: easy on the bends', color: '#a9e34b', ...solid, sway: 5.2, upset: 4.2, shake: 3, hit: 28,
+    say: { hail: ['Sweet as a promise! With ginger and lime, sweeter.', 'The bull has retired. The machine is thirsty.'], start: 'It sticks out at the back. Remember that.', sway: ['There go two glasses!', 'The cane is swinging!'], bump: ['Crunch.'], hit: ['Fresh juice! On the road!'], low: 'I will sell the leaves.', calm: ['Chew one. Go on.'],
+      3: 'All here! One glass, no ice.', 2: 'The cows thank you for the rest.', 1: 'One small glass, for sharing.', 0: 'Elephants would be so happy with you.' } },
   goats: { name: 'Four goats', meter: 'Goats calm', from: [['Chakan market', 'farmer', 0]], wants: 'They hate corners and crashes', color: '#c0a58a', ...solid, sway: 4.2, upset: 5, shake: 3, hit: 30, cool: 2.4,
     say: { hail: ['Sold in the city! They have never seen a truck.', 'The brown one bites. The others only plan to.'], start: 'Do not brake hard. They take it personally.', sway: ['Maaa!', 'MAAAA!', 'Raju is eating the rope!'], bump: ['Maa-a-a-a!'], hit: ['Maaa! (That was rude.)'], low: 'They are planning something.', calm: ['They are asleep. Shh.'],
       3: 'Look, they like you!', 2: 'A bit dizzy, that is all.', 1: 'This one will need a holiday.', 0: 'They have jumped! All of them!' } },

@@ -20,20 +20,54 @@ export class Traffic {
     // Points along every road that carries traffic, to pick starting places from.
     this.spots = [];
     for (const e of graph.edges) if (e.road.kind !== 'dirt') for (let s = e.s0 + 6; s < e.s1 - 4; s += 18) { const p = e.road.path.at(s, {}); this.spots.push([e, s, p.x, p.z]); }
-    this.close = []; this.look = 0; this.most = count;
+    this.close = []; this.look = 0; this.most = this.count = count;
     this.R = rng((Date.now() & 0xffff) + 1);
     this.cars = [];
     this.scene = scene;
     this.shapes = {}; // one of each kind, at each level of detail
     this.p = {}; this.o = {};
-    for (let i = 0; i < count; i++) {
-      const mesh = new THREE.Mesh(new THREE.BufferGeometry(), clayMat());
-      mesh.castShadow = true;
-      mesh.visible = false;
-      mesh.rotation.order = 'YXZ';
-      scene.add(mesh);
-      this.cars.push({ mesh, on: false, h: 0, x: 0, z: 0, y: 0, vx: 0, vz: 0, r: 0, spin: 0, wait: i * 0.12 });
+    for (let i = 0; i < count; i++) this._add({ wait: i * 0.12 });
+  }
+  _add(more) {
+    const mesh = new THREE.Mesh(new THREE.BufferGeometry(), clayMat());
+    mesh.castShadow = true;
+    mesh.visible = false;
+    mesh.rotation.order = 'YXZ';
+    this.scene.add(mesh);
+    const c = { mesh, on: false, h: 0, x: 0, z: 0, y: 0, vx: 0, vz: 0, r: 0, spin: 0, wait: 0, ...more };
+    this.cars.push(c);
+    return c;
+  }
+  /** Drivers with work to do: they are always on the road, however far away. others.js tells them where to go. */
+  hire(n) { return Array.from({ length: n }, () => this._add({ hired: true })); }
+  /** Gives a car another body, such as the same auto with somebody in it. */
+  dress(c, k) {
+    c.kind = k; c.halfL = k.len / 2; c.halfW = k.wid / 2; c.mass = k.mass; c.inertia = (k.mass * (k.len ** 2 + k.wid ** 2)) / 12;
+    c.shape = this.shapes[k.box] ||= LEVELS.map((q) => this.built(k, q));
+    c.mesh.geometry = c.shape[2];
+  }
+  put(c, k, edge, s, dir) {
+    this.dress(c, k);
+    Object.assign(c, { on: true, edge, s, dir, next: null, spin: 0, r: 0, hurt: 0, near: false, pick: this.R.range(0.92, 1.1), yield: 0, shift: 0, stop: 0, still: 0 });
+    const q = this._lane(c, 0);
+    c.x = q.x; c.z = q.z; c.h = q.h; c.y = base(c.x, c.z); c.v = this._limit(c) * 0.8;
+    c.vx = Math.sin(c.h) * c.v; c.vz = Math.cos(c.h) * c.v;
+  }
+  /** How fast a hired car may go to stop at its goal, on the right side of the road. */
+  _duty(c) {
+    const d = c.duty, g = d.goal;
+    c.kerb = false;
+    if (d.at) { c.kerb = true; return 0; }
+    if (c.edge !== g.edge || d.plan.length) return Infinity;
+    const left = (g.s - c.s) * c.dir;
+    if (c.dir !== g.side) {
+      // It is across the road: turn round just past it.
+      if (left < 1) { c.dir = -c.dir; c.s = clamp(g.s - c.dir * 15, g.edge.s0, g.edge.s1); c.next = null; }
+      return Math.max(4, left * 0.5);
     }
+    c.kerb = left < 26;
+    if (left < 1.2 && c.v < 0.7) { d.at = true; c.v = 0; }
+    return left < 0.9 ? 0 : Math.sqrt(4.4 * (left - 0.8)) + 0.4;
   }
 
   /** Everything on wheels is made once and kept. */
@@ -55,7 +89,7 @@ const color = k.box ? '' : R.pick(COLORS), id = (k.box || k.id) + color;
     this.out = cityDist(player.x, player.z) > 70;
     this.reach = this.out ? 430 : 250;
     this.close = this.spots.filter(([, , x, z]) => Math.abs(x - player.x) < this.reach && Math.abs(z - player.z) < this.reach);
-    this.most = Math.min(this.cars.length, Math.round((this.close.length * 18) / (this.out ? 62 : 82)));
+    this.most = Math.min(this.count, Math.round((this.close.length * 18) / (this.out ? 62 : 82)));
   }
   _spawn(c, player, first) {
     const R = this.R;
@@ -91,6 +125,7 @@ const color = k.box ? '' : R.pick(COLORS), id = (k.box || k.id) + color;
   }
 
   _turn(c) {
+    const g = c.duty?.plan.shift(); if (g) return { edge: g.edge, dir: g.dir };
     const node = c.dir > 0 ? c.edge.b : c.edge.a, opts = [];
     for (const e of node.edges) {
       if (e === c.edge && node.edges.length > 1) continue;
@@ -109,16 +144,19 @@ const color = k.box ? '' : R.pick(COLORS), id = (k.box || k.id) + color;
     const hits = [];
     if (first || (this.look -= dt) < 0) { this.look = 0.8; this._survey(player); }
     let live = 0;
-    for (const c of this.cars) if (c.on) live++;
+    for (const c of this.cars) if (c.on && !c.hired) live++;
     for (const c of this.cars) {
-      if (!c.on) { c.wait -= dt; if ((first || c.wait <= 0) && live < this.most) { c.wait = 0.5; this._spawn(c, player, first); if (c.on) live++; } continue; }
+      if (!c.on) { if (c.hired) continue; c.wait -= dt; if ((first || c.wait <= 0) && live < this.most) { c.wait = 0.5; this._spawn(c, player, first); if (c.on) live++; } continue; }
       const dp = Math.hypot(c.x - player.x, c.z - player.z);
-      if (dp > this.reach + 140 || (c.hurt > 6 && dp > 90)) { c.on = false; c.mesh.visible = false; continue; }
+      if (!c.hired) { if (dp > this.reach + 140 || (c.hurt > 6 && dp > 90)) { c.on = false; c.mesh.visible = false; continue; } } else c.mesh.visible = dp < 460;
 
       // Last resort for a jam: whoever has been stuck longest turns off somewhere, out of sight if possible.
       c.still = c.v < 1.2 ? c.still + dt : Math.max(0, c.still - dt * 0.4);
       const seen = (c.x - player.x) * Math.sin(player.h) + (c.z - player.z) * Math.cos(player.h) > -3 && dp < 40;
-      if (c.still > (seen ? 9 : 6)) { c.on = false; c.still = 0; c.mesh.visible = false; continue; }
+      if (c.duty?.at) c.still = 0;
+      // Somebody with a customer gets past the trouble instead.
+      if (c.hired && c.still > (dp < 90 ? 10 : 6)) { c.s = clamp(c.s + c.dir * 14, c.edge.s0, c.edge.s1); const q = this._lane(c, 0); c.x = q.x; c.z = q.z; c.h = q.h; c.still = 0; c.v = 3; }
+      if (!c.hired && c.still > (seen ? 9 : 6)) { c.on = false; c.still = 0; c.mesh.visible = false; continue; }
       if (c.hurt > 0 && (c.spin > 0.02 || c.hurt < 1.6)) {
         // Knocked loose: slides to rest under friction.
         c.hurt += dt;
@@ -132,23 +170,26 @@ const color = k.box ? '' : R.pick(COLORS), id = (k.box || k.id) + color;
         const pr = c.edge.road.path;
         // Speed: the limit, corners ahead, junctions, and whoever is in front.
         let want = this._limit(c);
+        if (c.duty) want = Math.min(want, this._duty(c)); else c.kerb = false;
         // Hooted at: hurry up and squeeze over.
         c.yield = Math.max(0, (c.yield || 0) - dt);
         // Stuck for a while, or hooted at: stop queueing politely and edge round whatever is in the way.
         const jam = (c.yield > 0 || c.stop > 2.5), px = player.x - c.x, pz = player.z - c.z, fh = Math.sin(c.h), ch = Math.cos(c.h), pf = px * fh + pz * ch, pl = px * ch - pz * fh;
         c.stop = c.v < 0.6 ? Math.min(5, (c.stop || 0) + dt) : Math.max(0, (c.stop || 0) - dt * 0.6);
-        const ahead = jam && pf > -3 && pf < 16 && Math.abs(pl) < 4.5;
-        c.shift = damp(c.shift || 0, ahead ? (pl > 0 ? -3.2 : 2.4) : c.yield ? 2.4 : 0, 2.5, dt);
-        if (c.yield) want *= 1.35;
+        // Somebody standing in the road is overtaken in good time, not queued behind.
+        const parked = player.speed < 1.5 && pf > -5 && pf < 24 && Math.abs(pl) < 4.5 && !(c.kerb && pf > 0);
+        const ahead = (parked || jam) && pf > (parked ? -5 : -3) && pf < (parked ? 24 : 16) && Math.abs(pl) < 4.5;
+        c.shift = damp(c.shift || 0, ahead ? (pl > 0 ? -3.2 : 2.4) : c.yield || c.kerb ? 2.4 : 0, 2.5, dt);
+        if (c.yield && !c.kerb) want *= 1.35;
         for (const a of [12, 28, 45]) { const k = Math.abs(pr.K[pr.wrapI(Math.round((c.s + c.dir * a) / pr.ds))] || 0); if (k > 0.002) want = Math.min(want, Math.sqrt(3.6 / k) + a * 0.12); }
         const left = c.dir > 0 ? c.edge.s1 - c.s : c.s - c.edge.s0;
         if (left < 45 && c.next && c.next.edge.road !== c.edge.road) want = Math.min(want, 6.5 + left * 0.3);
         const fx = Math.sin(c.h), fz = Math.cos(c.h);
         // The player may be sideways across the road, turning round: how wide and how long are they from here?
         const as = Math.abs(Math.sin(player.h - c.h)), ac = Math.abs(Math.cos(player.h - c.h)), wide = player.halfL * as + player.halfW * ac, long = player.halfL * ac + player.halfW * as;
-        const block = (o, len, vf, side = 1.9) => { const dx = o.x - c.x, dz = o.z - c.z, f = dx * fx + dz * fz, l = Math.abs(dx * fz - dz * fx); if (f > 0 && f < 34 && l < (jam ? c.halfW + player.halfW + 0.25 : side)) want = Math.min(want, Math.max(0, vf + (f - len - c.halfL - 4) * 0.55)); };
-        block(player, long, Math.max(0, player.vx * fx + player.vz * fz), Math.max(1.9, c.halfW + wide + 0.2));
-        if (jam && pf - player.halfL - c.halfL > 0.8) want = Math.max(want, 2);
+        const block = (o, len, vf, side = 1.9, tight = false) => { const dx = o.x - c.x, dz = o.z - c.z, f = dx * fx + dz * fz, l = Math.abs(dx * fz - dz * fx); if (f > 0 && f < 34 && l < (tight ? c.halfW + player.halfW + 0.25 : side)) want = Math.min(want, Math.max(0, vf + (f - len - c.halfL - 4) * 0.55)); };
+        block(player, long, Math.max(0, player.vx * fx + player.vz * fz), Math.max(1.9, c.halfW + wide + 0.2), jam || (parked && ac > 0.9));
+        if (jam && !c.duty?.at && pf - player.halfL - c.halfL > 0.8) want = Math.max(want, 2);
         if (!jam) for (const o of this.cars) if (o !== c && o.on && Math.abs(o.x - c.x) < 36 && Math.abs(o.z - c.z) < 36 && Math.cos(o.h - c.h) > 0) block(o, o.halfL, Math.max(0, o.vx * fx + o.vz * fz));
         c.v += clamp(want - c.v, -9 * dt, 3.2 * dt);
         c.s += c.dir * c.v * dt;

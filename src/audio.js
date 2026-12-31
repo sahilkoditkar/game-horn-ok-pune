@@ -136,6 +136,7 @@ class Audio {
   flutter() { for (let i = 0; i < 14; i++) this.burst(0.05, 1300 + Math.random() * 900, { type: 'bandpass', q: 1.2, vol: 0.13 * (1 - i / 16), at: i * 0.055 + Math.random() * 0.02 }); }
   bleat() { const f = 330 + Math.random() * 150; for (let i = 0; i < 7; i++) this.tone(f * (i % 2 ? 1.07 : 0.96), 0.075, { type: 'sawtooth', vol: 0.075 * (1 - i / 9), at: i * 0.062 }); }
   cluck(vol = 1) { for (const [at, f] of [[0, 520], [0.11, 480], [0.22, 760]]) this.tone(f, 0.09, { type: 'sawtooth', vol: 0.06 * vol, to: f * 0.7, at }); }
+  bell(vol = 1) { for (const at of [0, 0.09, 0.18, 0.27]) this.tone(2350, 0.16, { type: 'sine', vol: 0.05 * vol, to: 2300, at }); }
   clink() { for (let i = 0; i < 2; i++) this.tone(1500 + Math.random() * 1500, 0.09, { type: 'triangle', vol: 0.1, at: i * 0.05 }); }
   /** A little burst of cartoon talk. */
   chirp() { for (let i = 0; i < 4; i++) this.tone(230 + Math.random() * 190, 0.06, { type: 'triangle', vol: 0.12, at: i * 0.075 }); }

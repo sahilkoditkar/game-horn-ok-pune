@@ -108,8 +108,8 @@ export class Hud {
       for (let i = Math.max(0, route.i - 2); i < Math.min(pts.length, route.i + 90); i++) g.lineTo(pts[i][0] - car.x, pts[i][2] - car.z);
       g.lineWidth = 13; g.lineJoin = g.lineCap = 'round'; g.strokeStyle = '#ff4b2b'; g.stroke();
     }
-    g.fillStyle = '#c9ced1';
-    for (const c of traffic) if (c.on) { g.beginPath(); g.arc(c.x - car.x, c.z - car.z, 5, 0, 7); g.fill(); }
+    // Autos and trucks at work are a little brighter than the rest.
+    for (const c of traffic) if (c.on) { g.fillStyle = !c.duty ? '#c9ced1' : c.does === 'cargo' ? '#ff922b' : '#ffd43b'; g.beginPath(); g.arc(c.x - car.x, c.z - car.z, c.duty ? 6.5 : 5, 0, 7); g.fill(); }
     g.setTransform(1, 0, 0, 1, 0, 0);
     const co = Math.cos(a), si = Math.sin(a), R = w / 2 - 12 * this.md;
     for (const p of marks) {

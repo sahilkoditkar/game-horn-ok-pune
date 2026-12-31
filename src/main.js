@@ -167,7 +167,7 @@ class App {
       title: clean ? 'Ek number!' : o.stars >= o.of * 0.6 ? 'Good shift' : o.stars ? 'Long day' : 'Savkash next time',
       sub: `${o.kind === 'people' ? 'People OK' : 'Cargo OK'} · ${o.stars} of ${o.of} stars${o.record ? ' · your best shift yet' : ''}`,
       rows: o.rows.map((r, i) => ({ pos: i + 1, color: r.color, name: `${r.title} → ${r.to}`, time: rupees(r.total), extra: r.over === 'boom' ? 'Boom!' : r.over === 'quit' ? 'Got out' : r.over ? 'Ruined' : starRow(r.stars) })),
-      money: [['Fares', rupees(o.rows.reduce((a, r) => a + r.fare, 0))], ['Tips and extras', rupees(o.rows.reduce((a, r) => a + r.total - r.fare, 0))], ['Total', rupees(o.total)], ['Best shift', rupees(o.best)]],
+      money: [['Fares', rupees(o.rows.reduce((a, r) => a + r.fare, 0))], ['Tips and extras', rupees(o.rows.reduce((a, r) => a + r.total - r.fare, 0))], ['Total', rupees(o.total)], ['Best shift', rupees(o.best)], ['Done by other drivers', `${o.others[0]} of ${o.others[1]}`]],
       buttons: [['Another shift', () => this.playHire(o.kind), true], [other === 'cargo' ? 'Try cargo' : 'Try people', () => this.playHire(other)], ['Main menu', () => this.toMenu()]],
       cls: clean ? 'gold' : '',
     });

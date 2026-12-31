@@ -127,15 +127,15 @@ export class RoadGraph {
     const viaA = (cost.get(to.edge.a) ?? Infinity) + (to.s - to.edge.s0) / tf, viaB = (cost.get(to.edge.b) ?? Infinity) + (to.edge.s1 - to.s) / tf;
     if (Math.min(viaA, viaB, direct) === Infinity) return null;
     const legs = []; // {edge, from s, to s}
-    if (direct <= viaA && direct <= viaB) legs.push({ road: from.edge.road, a: from.s, b: to.s });
+    if (direct <= viaA && direct <= viaB) legs.push({ road: from.edge.road, a: from.s, b: to.s, edge: from.edge });
     else {
       let n = viaA <= viaB ? to.edge.a : to.edge.b;
-      legs.push({ road: to.edge.road, a: viaA <= viaB ? to.edge.s0 : to.edge.s1, b: to.s });
+      legs.push({ road: to.edge.road, a: viaA <= viaB ? to.edge.s0 : to.edge.s1, b: to.s, edge: to.edge });
       for (let guard = 0; guard < 500; guard++) {
         const p = prev.get(n);
-        if (p.start) { legs.unshift({ road: p.edge.road, a: from.s, b: p.edge.a === n && !(p.edge.b === n && from.s > (p.edge.s0 + p.edge.s1) / 2) ? p.edge.s0 : p.edge.s1 }); break; }
+        if (p.start) { legs.unshift({ road: p.edge.road, a: from.s, b: p.edge.a === n && !(p.edge.b === n && from.s > (p.edge.s0 + p.edge.s1) / 2) ? p.edge.s0 : p.edge.s1, edge: p.edge }); break; }
         const fwd = p.edge.b === n;
-        legs.unshift({ road: p.edge.road, a: fwd ? p.edge.s0 : p.edge.s1, b: fwd ? p.edge.s1 : p.edge.s0 });
+        legs.unshift({ road: p.edge.road, a: fwd ? p.edge.s0 : p.edge.s1, b: fwd ? p.edge.s1 : p.edge.s0, edge: p.edge });
         n = p.node;
       }
     }
@@ -166,7 +166,8 @@ export class RoadGraph {
       lastH = Math.atan2(p1.tx * dir, p1.tz * dir);
       lastRoad = g.road;
     }
-    return { pts, cum, length: len, turns };
+    // legs: the same way as pieces of road, each with the direction to drive it in.
+    return { pts, cum, length: len, turns, legs: legs.map((g) => ({ edge: g.edge, a: g.a, b: g.b, dir: g.b > g.a || (g.b === g.a && g.b === g.edge.s1) ? 1 : -1 })) };
   }
 }
 

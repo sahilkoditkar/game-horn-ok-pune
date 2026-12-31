@@ -6,12 +6,12 @@ Drive for hire around a little Pune, in your browser. Take a yellow taxi and mov
 
 ## Ways to play
 
-- **People OK**: the yellow taxi. A late student wants speed, Aaji wants a smooth ride, and Mr. Kulkarni is on a call and wants both. The shift ends with a trip that carries Mr. Kulkarni and a pot of kadhi together.
+- **People OK**: the yellow taxi. A late student wants speed, Aaji wants a smooth ride, and Mr. Kulkarni is on a call and wants both. Now and then somebody has to share with Aaji and her full pot of kadhi.
 - **Cargo OK**: the truck. Misal slops over in hard corners, the Ganpati idol hates bumps, and the firecrackers go off if you jolt them. Hens hate the horn, and marigolds blow away at speed.
 
-There are 22 kinds of passengers and 19 loads. Who waits, where, where they are going, the fare and the odd twist (in a hurry, no change, just ate six vada pavs) are drawn afresh for every shift, and the last ones do not come straight back. Several wait at once with the fare shown, so you choose.
+There are 23 kinds of passengers and 23 loads. Every shift has a board of 20 different jobs, drawn afresh: who, from where, to where, the fare, and the odd twist (in a hurry, a bad back, just ate six vada pavs). Four of them, picked at random, are yours: two in the city, one out of town (to Sinhagad, Lonavala, Jejuri, Alandi, Chakan, Saswad or the jatra), and one that wants to come back from there. Take them in any order. The last ones do not come straight back in the next shift.
 
-A shift is two trips in the city and one long drive out of town: to Sinhagad, Lonavala, Jejuri, Alandi, Chakan, Saswad or the jatra. Somebody out there wants a ride back, so nobody drives home empty.
+The other 16 jobs really happen. Autos and trucks drive to those customers, pick them up, take them along the roads to where they are going and drop them off, and the shift report says how many they managed.
 
 The city keeps itself busy: crowds, stalls, shop signs, rickshaw stands, a dhol-tasha pathak, a wedding baraat, the palkhi near Alandi, dogs that chase you and pigeons that do not like horns. People always jump clear: nobody can be run over.
 
@@ -58,7 +58,7 @@ The island is Pune district at 1:32. Its coast is the district's border, the riv
 |---|---|
 | `main.js`, `ui.js`, `hud.js`, `map.js` | App shell, menus, driving display, map screen |
 | `folk.js`, `jobs.js`, `hire.js` | Passengers and loads with their lines; places, drawing and scoring; the shift itself |
-| `car.js`, `crash.js`, `traffic.js`, `nav.js` | Driving model, collisions, traffic, GPS |
+| `car.js`, `crash.js`, `traffic.js`, `others.js`, `nav.js` | Driving model, collisions, traffic, the drivers who do the other jobs, GPS |
 | `worlddef.js`, `pune.js`, `world.js`, `towns.js` | The island: layout, map data, scene, places out of town |
 | `citylife.js`, `figures.js`, `beasts.js`, `loads.js`, `freight.js`, `vehicles.js` | Street life; people; animals; cargo; everything with wheels |
 | `clay.js`, `sculpt.js`, `body.js`, `decals.js`, `troop.js` | The modelling tools: smooth shapes at three levels of detail, one skin over a set of bones, bodies and faces, lettering, and drawing crowds of them |

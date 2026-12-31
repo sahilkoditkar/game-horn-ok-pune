@@ -104,25 +104,25 @@ for (const t of TOWNS) STOP[t.id] = t;
 
 // --- jobs --------------------------------------------------------------------------------------------
 /*
- * A shift is two rides in the city and one out of town. Several customers wait at once, and the driver picks.
- * Whoever reaches the far end is offered a fare back, and a people shift can close with a shared ride.
- * Who waits, where, for where, for how much and with what twist is drawn afresh every time; `recent` remembers
- * what has just been seen, so that it stays away for a while.
+ * Every shift has a board of twenty different jobs. Four of them, drawn at random, are the driver's: two in the
+ * city, one out of town, and one that wants to come back from there, in any order. The other sixteen are not
+ * for show: autos and trucks drive them, see others.js. Who, where, for where, for how much and with what twist
+ * is new every time; `recent` remembers whom the driver has just had, so that they stay away for a while.
  */
 export const JOBS = {
   people: {
-    city: [['student', 60], ['aaji', 70], ['office', 70], ['rules', 75], ['vlogger', 65], ['sleeper', 80], ['team', 75], ['shopper', 80], ['dancer', 85], ['doctor', 95], ['couple', 75]],
+    city: [['student', 60], ['aaji', 70], ['office', 70], ['rules', 75], ['vlogger', 65], ['sleeper', 80], ['team', 75], ['shopper', 80], ['dancer', 85], ['doctor', 95], ['couple', 75], ['guruji', 80], ['cousin', 75]],
     out: [['family', 140, ['sinhagad', 'jatra', 'lonavala', 'alandi']], ['groom', 160, ['saswad', 'alandi', 'jejuri', 'chakan']], ['band', 170, ['saswad', 'jejuri', 'chakan', 'jatra']], ['warkari', 130, ['alandi', 'jejuri', 'saswad']], ['newlyweds', 170, ['lonavala', 'sinhagad']]],
     back: [['trekkers', 110, ['sinhagad', 'lonavala']], ['farmer', 120, ['saswad', 'alandi', 'chakan', 'jejuri', 'sinhagad']], ['dholi', 110, ['jatra', 'jejuri', 'alandi']], ['fair', 120, ['jatra']], ['guests', 130, ['saswad', 'chakan', 'lonavala', 'jatra']], ['warkari', 110, ['alandi', 'jejuri']]],
-    last: ['office', 'student', 'rules', 'sleeper', 'shopper', 'vlogger'],
+    share: ['office', 'student', 'rules', 'sleeper', 'shopper', 'vlogger'],
   },
   cargo: {
-    city: [['misal', 160], ['crackers', 260], ['idol', 220], ['cake', 250], ['bangles', 210], ['speakers', 200], ['milk', 170], ['flowers', 170], ['house', 190], ['hens', 180]],
-    out: [['pots', 240], ['speakers', 250, ['jatra', 'alandi', 'jejuri', 'saswad']], ['cake', 300, ['saswad', 'alandi', 'jatra', 'chakan']], ['house', 250], ['hens', 240, ['chakan', 'jatra', 'saswad', 'lonavala']], ['idol', 280, ['jatra', 'saswad', 'chakan', 'jejuri']], ['bangles', 260, ['jatra', 'jejuri', 'alandi']], ['milk', 230], ['flowers', 230, ['jejuri', 'alandi', 'jatra', 'saswad']], ['crackers', 320, ['jatra', 'chakan', 'saswad', 'lonavala']]],
-    back: [['goats', 220, ['chakan', 'jatra']], ['onions', 220, ['chakan', 'saswad']], ['haldi', 230, ['jejuri']], ['fruit', 230, ['saswad', 'jejuri']], ['dahi', 220, ['sinhagad']], ['chikki', 240, ['lonavala']], ['balloons', 210, ['jatra']], ['flowers', 210, ['alandi', 'jejuri']], ['pots', 220, ['sinhagad', 'alandi']], ['hens', 220, ['lonavala']]],
+    city: [['misal', 160], ['crackers', 260], ['idol', 220], ['cake', 250], ['bangles', 210], ['speakers', 200], ['milk', 170], ['flowers', 170], ['house', 190], ['hens', 180], ['books', 180], ['cycles', 200], ['ice', 210], ['sugarcane', 170]],
+    out: [['pots', 240], ['speakers', 250, ['jatra', 'alandi', 'jejuri', 'saswad']], ['cake', 300, ['saswad', 'alandi', 'jatra', 'chakan']], ['house', 250], ['hens', 240, ['chakan', 'jatra', 'saswad', 'lonavala']], ['idol', 280, ['jatra', 'saswad', 'chakan', 'jejuri']], ['bangles', 260, ['jatra', 'jejuri', 'alandi']], ['milk', 230], ['flowers', 230, ['jejuri', 'alandi', 'jatra', 'saswad']], ['crackers', 320, ['jatra', 'chakan', 'saswad', 'lonavala']], ['books', 240, ['alandi', 'chakan', 'saswad']], ['cycles', 260, ['sinhagad', 'lonavala', 'saswad', 'chakan']]],
+    back: [['goats', 220, ['chakan', 'jatra']], ['onions', 220, ['chakan', 'saswad']], ['haldi', 230, ['jejuri']], ['fruit', 230, ['saswad', 'jejuri']], ['dahi', 220, ['sinhagad']], ['chikki', 240, ['lonavala']], ['balloons', 210, ['jatra']], ['flowers', 210, ['alandi', 'jejuri']], ['pots', 220, ['sinhagad', 'alandi']], ['hens', 220, ['lonavala']], ['sugarcane', 210, ['saswad', 'jejuri', 'chakan']]],
   },
 };
-export const OFFER = { city: 3, out: 2 }, NEED = { city: 2, out: 1 }; // how many wait, and how many make a shift
+export const BOARD = 20, MINE = 4; // jobs in a shift, and how many of them are the player's
 
 /*
  * Twists. pay and tip multiply the money, quick the bonus for a prompt delivery; fix() changes the customer.
@@ -152,7 +152,7 @@ const crow = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 export const inTown = (a, b) => { const d = crow(a, b); return d > 190 && d < 480; };
 /** One at random of those not seen since the last shift began; failing that, of the half seen longest ago. */
 function draw(list, name, recent, rnd) {
-  const age = list.map((q) => [q, recent.lastIndexOf(name(q))]).sort((a, b) => a[1] - b[1]), last = recent.lastIndexOf('|', recent.lastIndexOf('|') - 1), fresh = age.filter((a) => a[1] < Math.max(0, last)), from = fresh.length ? fresh.slice(0, Math.max(2, Math.ceil(fresh.length * 0.7))) : age.slice(0, Math.max(1, Math.ceil(list.length / 2)));
+  const age = list.map((q) => [q, recent.lastIndexOf(name(q))]).sort((a, b) => a[1] - b[1]), last = recent.lastIndexOf('|', recent.lastIndexOf('|') - 1), fresh = age.filter((a) => a[1] < Math.max(0, last)), from = fresh.length ? fresh.slice(0, Math.max(2, Math.ceil(fresh.length * 0.5))) : age.slice(0, Math.max(1, Math.ceil(list.length / 2)));
   return from[Math.floor(rnd() * from.length)][0];
 }
 
@@ -168,33 +168,42 @@ function makeJob(kind, group, id, base, from, to, recent, rnd) {
   return j;
 }
 
+const name = (q) => q[0], goes = (q, town) => !q[2] || q[2].includes(town);
+
 /**
- * Who is waiting when a shift starts. `recent` is a list of names, oldest first; it is added to.
- * No two wait at the same corner, and nothing turns up twice in one shift.
+ * The board of a new shift: { mine, rest }. `recent` is a list of names, oldest first; it is added to.
+ * No two of the player's customers wait at the same corner, and nobody is on the board twice.
  */
 export function newShift(kind, recent = [], rnd = Math.random) {
-  const J = JOBS[kind], out = [], taken = new Set(), spots = new Set(); recent.push('|');
+  const J = JOBS[kind], mine = [], taken = new Set(), spots = new Set(); recent.push('|');
   const place = (list, tag) => { const p = draw(list, (s) => tag + s.id, recent, rnd); recent.push(tag + p.id); return p; };
-  for (const group of ['city', 'out']) for (let n = 0; n < OFFER[group]; n++) {
-    const [id, base, towns] = draw(J[group].filter((q) => !taken.has(q[0])), (q) => q[0], recent, rnd); taken.add(id);
-    const from = place(STOPS.filter((s) => !spots.has(s.id) && (group === 'out' || STOPS.filter((t) => inTown(s, t)).length > 2)), 'at:'); spots.add(from.id);
-    const to = place(group === 'out' ? TOWNS.filter((t) => (!towns || towns.includes(t.id)) && !out.some((j) => j.to === t.id)) : STOPS.filter((s) => inTown(from, s) && !out.some((j) => j.to === s.id)), 'to:');
-    out.push(makeJob(kind, group, id, base, from.id, to.id, recent, rnd));
-  }
-  if (J.last && rnd() < 0.7) {
-    const id = draw(J.last.filter((q) => !taken.has(q)), (q) => 'last:' + q, recent, rnd), from = place(STOPS.filter((s) => STOPS.some((t) => inTown(s, t))), 'at:'), to = place(STOPS.filter((s) => inTown(from, s)), 'to:');
-    const j = makeJob(kind, 'last', id, 130, from.id, to.id, recent, rnd); recent.push('last:' + id);
-    out.push({ ...j, twist: undefined, last: true, cargo: 'kadhi', title: 'Shared ride', hail: `${j.name} will share with Sushila Aaji. She has a full pot of kadhi.`, wants: `${PEOPLE[id].wants.replace(/[.!]$/, '')}. And do not spill the kadhi` });
-  }
-  if (recent.length > 160) recent.splice(0, recent.length - 160);
-  return out;
+  const who = (list) => { const q = draw(list.filter((v) => !taken.has(v[0])), name, recent, rnd); taken.add(q[0]); return q; };
+  const add = (group, [id, base], from, to) => { spots.add(from.id); const j = makeJob(kind, group, id, base, from.id, to.id, recent, rnd); mine.push(j); return j; };
+  const free = () => STOPS.filter((s) => !spots.has(s.id)), open = (s) => STOPS.filter((t) => inTown(s, t) && !mine.some((j) => j.to === t.id));
+  for (let n = 0; n < 2; n++) { const q = who(J.city), from = place(free().filter((s) => open(s).length > 1), 'at:'); add('city', q, from, place(open(from), 'to:')); }
+  // Whoever wants to come back decides which town it is, so nobody drives home empty.
+  const home = who(J.back), town = place(TOWNS.filter((t) => home[2].includes(t.id) && J.out.some((q) => !taken.has(q[0]) && goes(q, t.id))), 'to:');
+  add('out', who(J.out.filter((q) => goes(q, town.id))), place(free(), 'at:'), town);
+  add('back', home, town, place(STOPS.filter((s) => !mine.some((j) => j.to === s.id)), 'to:')).back = true;
+  // Now and then somebody has to share with Aaji and her kadhi.
+  const s = rnd() < 0.5 && J.share && mine.find((j) => j.group === 'city' && J.share.includes(j.person));
+  if (s) Object.assign(s, { twist: undefined, cargo: 'kadhi', base: 130, title: 'Shared ride', hail: `${s.name} will share with Sushila Aaji. She has a full pot of kadhi.`, wants: `${PEOPLE[s.person].wants.replace(/[.!]$/, '')}. And do not spill the kadhi` });
+  if (recent.length > 300) recent.splice(0, recent.length - 300);
+  return { mine, rest: others(kind, BOARD - MINE, taken, spots, rnd) };
 }
 
-/** The fare waiting where an out-of-town job ended. */
-export function returnJob(kind, town, recent = [], rnd = Math.random) {
-  const [id, base] = draw(JOBS[kind].back.filter((q) => q[2].includes(town)), (q) => q[0], recent, rnd), to = draw(STOPS, (s) => 'to:' + s.id, recent, rnd);
-  recent.push('to:' + to.id);
-  return { ...makeJob(kind, 'back', id, base, town, to.id, recent, rnd), back: true };
+/** Jobs for the other drivers: n kinds that are not in `taken`, away from the player's corners where there is room. */
+export function others(kind, n, taken = new Set(), spots = new Set(), rnd = Math.random) {
+  const J = JOBS[kind], all = ['city', 'out', 'back'].flatMap((g) => J[g].map((q) => [g, q])), ids = [...new Set(all.map(([, q]) => q[0]))].filter((id) => !taken.has(id)), used = {}, out = [];
+  const any = (l) => l[Math.floor(rnd() * l.length)], least = (l) => { const m = Math.min(...l.map((s) => used[s.id] || 0)); const s = any(l.filter((q) => (used[q.id] || 0) === m)); used[s.id] = m + 1; return s; };
+  for (const id of spots) used[id] = 2;
+  while (out.length < n && ids.length) {
+    const id = ids.splice(Math.floor(rnd() * ids.length), 1)[0], [group, q] = any(all.filter((a) => a[1][0] === id));
+    const from = least(group === 'back' ? TOWNS.filter((t) => goes(q, t.id)) : STOPS.filter((s) => STOPS.some((t) => inTown(s, t))));
+    const to = any(group === 'out' ? TOWNS.filter((t) => goes(q, t.id)) : STOPS.filter((s) => group === 'back' || inTown(from, s)));
+    out.push({ ...makeJob(kind, group, id, q[1], from.id, to.id, [], rnd), kind });
+  }
+  return out;
 }
 export const twistOf = (j) => (j.twist ? TWISTS[j.person ? 'people' : 'cargo'].find((t) => t.id === j.twist) : null);
 export const jobTitle = (j) => j.title || (j.person ? j.name : CARGO[j.cargo].name);
@@ -286,6 +295,7 @@ export class Trip {
         if (over > 0) { d += c.spill * over * (0.35 + this.load / 150); if (over > 0.03) this.say('sway'); }
       } else if (force > c.sway) { d += (force - c.sway) * c.upset; if (force > c.sway + 0.8) this.say('sway'); }
       if (c.wind && kmh > c.wind) { d += 2.5 + (kmh - c.wind) * 0.35; this.say('fast'); }
+      if (c.melt) d += c.melt;
       this.blowing = !!c.wind && kmh > c.wind;
       if (c.cool && this.calm > 0.6) { d -= c.cool; if (this.calm > 4 && this.calm < 4.05 && this.load < 80) this.say('calm'); }
       this.load = clamp(this.load - d * dt, 0, 100);

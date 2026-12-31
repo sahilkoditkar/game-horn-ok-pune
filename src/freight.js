@@ -125,6 +125,57 @@ export const FREIGHT = {
     hen(c, 0.1, 0.07, 1.6, 2.6, 1); hen(c, 0.25, 1.01, -0.6, Math.PI + 0.3, 0); // Two who got out.
     rope(c, -0.7, 1.05); rope(c, 0.6, 1.05);
   },
+  books(c) {
+    const C = ['#c92a2a', '#1864ab', '#2b8a3e', '#e67700', '#862e9c', '#0b7285', '#f1e9dc', '#495057'];
+    for (let a = 0; a < 5; a++) for (let b = 0; b < 8; b++) {
+      const x = -0.68 + a * 0.34, z = -1.5 + b * 0.42, n = Math.round(10 + rnd(a * 8 + b, 3) * 9 + (b > 3 ? 4 : 0)); let y = 0;
+      for (let k = 0; k < n; k++) {
+        const i = a * 97 + b * 31 + k, h = 0.03 + rnd(i) * 0.032, w = 0.25 + rnd(i, 1) * 0.05, d = 0.34 + rnd(i, 2) * 0.05, col = C[Math.floor(rnd(i, 5) * 8)];
+        c.in(x + (rnd(i, 6) - 0.5) * 0.03, y, z, (rnd(i, 7) - 0.5) * 0.22, () => { c.as('cloth').box(0, 0.004, 0, w - 0.012, h - 0.008, d - 0.014, '#f3ead2', { r: 0 }).as('plastic').box(0, 0, 0, w, 0.005, d, col, { r: 0 }).box(0, h - 0.005, 0, w, 0.005, d, col, { r: 0 }).box(0, 0, -d / 2, w, h, 0.006, col, { r: 0 }); if (k % 3 === 0) c.box(0, h * 0.35, -d / 2 - 0.0035, w * 0.6, h * 0.3, 0.002, gold, { r: 0 }); });
+        y += h;
+      }
+      if ((a + b) % 3 === 0) c.as('cloth').box(x, 0, z, 0.012, y + 0.006, 0.4, '#e6d3a3', { r: 0 }).box(x, 0, z, 0.31, y + 0.006, 0.012, '#e6d3a3', { r: 0 });
+    }
+    rope(c, -0.86, 0.95); rope(c, 0.8, 1.1);
+  },
+  cycles(c) {
+    const P = ['#1b1d22', '#c92a2a', '#1971c2', '#2f9e44', '#1b1d22'];
+    for (let i = 0; i < 9; i++) c.in(-0.72 + i * 0.18, 0.02, i % 2 ? 0.1 : -0.08, i % 2 ? Math.PI : 0, () => {
+      const col = P[i % 5], R = 0.33, bar = (a, b, r = 0.015, k = col) => c.as('paint').tube([[...a, r], [...b, r]], k, { seg: 8, sub: 1 });
+      for (const z of [0.54, -0.54]) { c.as('rubber').ring(0, R, z, R - 0.015, 0.017, '#1d1e20', { axis: 'x', seg: 38, tube: 6 }).as('chrome').ring(0, R, z, R - 0.042, 0.009, '#d8dee2', { axis: 'x', seg: 34, tube: 4 }).ball(0, R, z, 0.03, 0.025, 0.025, '#d8dee2', { seg: 10 }); for (let k = 0; k < 12; k++) { const a = k * 0.5236; c.tube([[0, R, z, 0.0025], [0, R + Math.sin(a) * (R - 0.04), z + Math.cos(a) * (R - 0.04), 0.0025]], '#d8dee2', { seg: 4, sub: 1 }); } c.as('paint').sheet(12, 2, (u, v) => { const a = 0.35 + u * 2.4; return [(v - 0.5) * 0.05, R + Math.sin(a) * (R + 0.025), z + Math.cos(a) * (R + 0.025)]; }, col, { out: [0, 1, 0] }); }
+      const crank = [0, 0.29, -0.06], seat = [0, 0.78, -0.2], headT = [0, 0.86, 0.36], headB = [0, 0.7, 0.41];
+      bar(crank, seat); bar(seat, headT); bar(crank, headB); bar(headT, headB, 0.02); bar(headB, [0, R, 0.54]); for (const s of [-1, 1]) { bar([s * 0.02, 0.29, -0.06], [s * 0.025, R, -0.54], 0.009); bar([s * 0.02, 0.76, -0.2], [s * 0.025, R, -0.54], 0.008); }
+      c.as('rubber').ball(0, 0.87, -0.22, 0.075, 0.04, 0.125, '#6b3a1e', { seg: 16 }); bar([0, 0.78, -0.2], [0, 0.86, -0.21], 0.012, '#d8dee2');
+      c.as('chrome').tube([[-0.07, 0.96, 0.18, 0.011], [-0.075, 1.0, 0.32, 0.011], [0, 0.97, 0.36, 0.011], [0.075, 1.0, 0.32, 0.011], [0.07, 0.96, 0.18, 0.011]], '#d8dee2', { seg: 8, sub: 4 }).ball(0.045, 1.03, 0.33, 0.03, 0.024, 0.03, '#eef2f5', { seg: 14 }).ring(0.03, 0.29, -0.06, 0.09, 0.008, '#c4ccd2', { axis: 'x', seg: 26, tube: 5 });
+      for (const s of [-1, 1]) c.as('metal').tube([[0.03 * s, 0.29, -0.06, 0.01], [0.05 * s, 0.29 - s * 0.14, -0.06 + s * 0.08, 0.01]], '#b9c0c6', { seg: 6, sub: 1 }).as('rubber').box(0.075 * s, 0.28 - s * 0.14, -0.06 + s * 0.08, 0.07, 0.02, 0.05, '#1d1e20', { r: 0.004 });
+      c.as('metal').box(0, 0.7, -0.6, 0.11, 0.012, 0.3, '#30343b', { r: 0.004 }); c.as('lamp').ball(0, 0.62, -0.88, 0.02, 0.025, 0.012, '#ff3b30', { seg: 9 });
+    });
+    // The rest came without their wheels on.
+    c.as('rubber'); for (let i = 0; i < 9; i++) c.ring(-0.5 + (i % 3) * 0.5, 0.03 + Math.floor(i / 3) * 0.055, 1.33, 0.3, 0.019, '#1d1e20', { seg: 36, tube: 6 }); for (let i = 0; i < 4; i++) c.as('old').box(-0.6 + i * 0.4, 0, -1.4, 0.36, 0.3 + (i % 2) * 0.12, 0.4, '#c79a62', { r: 0.01 });
+    rope(c, 0.0, 0.98);
+  },
+  ice(c) {
+    c.as('cloth').box(0, 0, 0, 1.78, 0.05, 3.42, '#8a6b45', { r: 0.02 });
+    // Clear blocks, white in the heart, on wet sacks and sawdust.
+    let n = 0; for (let lv = 0; lv < 2; lv++) for (let b = 0; b < (lv ? 3 : 4); b++) for (const s of [-1, 0, 1]) {
+      const i = n++, x = s * 0.56 + (rnd(i) - 0.5) * 0.03, z = -1.24 + b * 0.82 + lv * 0.4, y = 0.05 + lv * 0.42;
+      c.in(x, y, z, (rnd(i, 1) - 0.5) * 0.1, () => { c.as('dark').box(0, 0, 0, 0.5, 0.4, 0.74, (X, Y) => tone('#5fb6dc', 0.86 + 0.2 * Math.abs(Math.sin(X * 9 + Y * 7 + i))), { r: 0.045 }); c.as('clay').box(0, 0.4, 0, 0.3, 0.004, 0.52, '#a9dcf0', { r: 0.001 }).box(0, 0.09, -0.372, 0.28, 0.2, 0.004, '#8fd0ea', { r: 0.001 }); for (let k = 0; k < 5; k++) c.as('dark').ball((rnd(i, k) - 0.5) * 0.46, 0.405, (rnd(i, k + 9) - 0.5) * 0.7, 0.022, 0.006, 0.022, '#d2effa', { seg: 8 }); });
+    }
+    for (let i = 0; i < 240; i++) { const a = rnd(i) * 1.7 - 0.85, z = rnd(i, 1) * 3.3 - 1.65; c.as('cloth').ball(a, 0.055, z, 0.022, 0.008, 0.014, i % 2 ? '#e0b77a' : '#c99b5c', { seg: 5 }); }
+    for (const x of [-0.45, 0.45]) c.as('cloth').box(x, 0.86, 0.6, 0.62, 0.03, 0.9, '#a98353', { r: 0.012 });
+    c.as('metal').tube([[0.1, 0.9, -0.5, 0.012], [0.12, 0.92, -0.2, 0.012], [0.2, 0.95, -0.05, 0.012], [0.26, 0.9, -0.1, 0.006]], '#8d959c', { seg: 8, sub: 4 }); // the hook
+  },
+  sugarcane(c) {
+    const G = ['#9bbf3b', '#7fa52e', '#b5a642', '#8a6f8f', '#a3c24a'];
+    for (let i = 0; i < 190; i++) {
+      const u = rnd(i), v = rnd(i, 1), x = (u - 0.5) * 1.6, lay = Math.floor(i / 24) * 0.085, z1 = -2.0 - v * 0.75, z0 = 1.62 - rnd(i, 2) * 0.35, y0 = 0.06 + lay + rnd(i, 3) * 0.03, y1 = y0 + 0.16, dx = (rnd(i, 4) - 0.5) * 0.16, col = G[i % 5], r = 0.021 + rnd(i, 5) * 0.008, P = [];
+      for (let k = 0; k <= 12; k++) { const t = k / 12; P.push([x + dx * t, y0 + (y1 - y0) * t * t, z0 + (z1 - z0) * t, r * (k % 2 ? 1 : 1.16)]); }
+      c.as('plastic').tube(P, (q) => (Math.abs(((q * 12) % 2) - 1) > 0.86 ? '#e9e2b0' : col), { seg: 7, sub: 1 });
+      if (i % 3 === 0) for (let k = 0; k < 3; k++) { const a = (k - 1) * 0.5 + rnd(i, k) * 0.3; c.as('cloth').sheet(5, 2, (p, w) => [x + dx + Math.sin(a) * p * 0.5 + (w - 0.5) * 0.045 * (1 - p), y1 + Math.sin(p * 2.6) * 0.16, z1 - Math.cos(a) * p * 0.6], i % 2 ? '#7fb04a' : '#c3c65a', { out: [0, 1, 0] }); }
+    }
+    for (const z of [-0.9, 0.2, 1.1]) { c.as('cloth').tube([[-0.84, 0.05, z, 0.016], [-0.8, 0.66, z, 0.016], [0, 0.84, z, 0.016], [0.8, 0.66, z, 0.016], [0.84, 0.05, z, 0.016]], '#d9b071', { seg: 8, sub: 5 }); }
+    c.as('cloth').box(0.2, 0.0, -2.72, 0.001, 0.001, 0.001, '#e03131', { r: 0 }).sheet(4, 4, (u, v) => [0.1 + u * 0.3, 0.72 - v * 0.26, -2.62 + 0.03 * Math.sin(u * 6)], '#e03131', { out: [0, 0, -1] }); // a red rag, as the law says
+  },
   dahi(c) {
     // Racks of little clay cups, each with a white top.
     const cl = ['#c8693a', '#b85c31', '#d57a48'];

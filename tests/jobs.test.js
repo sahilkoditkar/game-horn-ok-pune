@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as W from '../src/worlddef.js';
 import { RoadGraph } from '../src/nav.js';
-import { STOPS, STOP, TOWNS, JOBS, TWISTS, OFFER, NEED, newShift, returnJob, inTown, fareFor, PEOPLE, CARGO, Trip, jobTitle } from '../src/jobs.js';
+import { STOPS, STOP, TOWNS, JOBS, TWISTS, BOARD, MINE, newShift, others, inTown, fareFor, PEOPLE, CARGO, Trip, jobTitle } from '../src/jobs.js';
 
 /** The same draw every time. */
 const dice = (n) => () => { n = (n * 1664525 + 1013904223) % 4294967296; return n / 4294967296; };
@@ -39,36 +39,53 @@ test('the GPS works from the last metres of a road that ends past its final junc
   for (const r of W.roads) for (const s of [1, r.path.length / 2, r.path.length - 1]) assert.ok(g.locate(r, s), `${r.id} at ${Math.round(s)} m`);
 });
 
-test('several customers wait at different corners, and somebody out there wants to come back', () => {
-  for (const kind of KINDS) for (let n = 0; n < 60; n++) {
-    const l = newShift(kind, [], dice(n)), is = (g) => l.filter((j) => j.group === g);
-    assert.equal(is('city').length, OFFER.city); assert.equal(is('out').length, OFFER.out);
-    assert.ok(NEED.city < OFFER.city && NEED.out < OFFER.out, 'there is a choice');
-    const now = l.filter((j) => !j.last);
-    for (const f of [(j) => j.from, (j) => j.person || j.cargo, (j) => j.to]) assert.equal(new Set(now.map(f)).size, now.length, `nothing twice: ${now.map(f)}`);
-    for (const j of l) { assert.ok(STOP[j.from] && STOP[j.to] && j.from !== j.to && j.hail && jobTitle(j), JSON.stringify(j)); assert.equal(!!STOP[j.to].town, j.group === 'out'); }
-  }
-  for (const kind of KINDS) for (const t of TOWNS) { const b = returnJob(kind, t.id, [], dice(5)); assert.ok(b.back && b.from === t.id && !STOP[b.to].town, `${kind}: a way back from ${t.name}`); }
+const what = (j) => j.person || j.cargo;
+
+test('there are more than twenty kinds of passengers and of loads, not counting the kadhi', () => {
+  assert.equal(BOARD, 20); assert.equal(MINE, 4);
+  for (const kind of KINDS) { const J = JOBS[kind], ids = new Set([...J.city, ...J.out, ...J.back].map((q) => q[0])); assert.ok(ids.size > BOARD, `${kind}: ${ids.size}`); for (const id of ids) assert.ok(PEOPLE[id] || CARGO[id], id); }
 });
 
-test('two shifts running have no customer in common, and nobody is left out for long', () => {
+test('a shift is a board of twenty different jobs: four for the player, sixteen for the others', () => {
+  for (const kind of KINDS) for (let n = 0; n < 80; n++) {
+    const { mine, rest } = newShift(kind, [], dice(n)), all = [...mine, ...rest];
+    assert.equal(mine.length, MINE); assert.equal(rest.length, BOARD - MINE);
+    assert.equal(new Set(all.map(what)).size, BOARD, 'nobody is on the board twice');
+    assert.equal(new Set(mine.map((j) => j.from)).size, MINE); assert.equal(new Set(mine.map((j) => j.to)).size, MINE);
+    assert.deepEqual(mine.map((j) => j.group), ['city', 'city', 'out', 'back']);
+    assert.equal(mine[3].from, mine[2].to, 'somebody wants to come back from where the long drive ends');
+    for (const j of all) {
+      assert.ok(STOP[j.from] && STOP[j.to] && j.from !== j.to && j.hail && jobTitle(j), JSON.stringify(j));
+      assert.equal(!!STOP[j.to].town, j.group === 'out'); assert.equal(!!STOP[j.from].town, j.group === 'back');
+      const q = JOBS[kind][j.group].find((v) => v[0] === (j.person || j.cargo)); assert.ok(!q[2] || q[2].includes(j.group === 'out' ? j.to : j.from), `${q[0]} has business there`);
+    }
+    for (const j of rest) assert.equal(j.kind, kind);
+  }
+});
+
+test('two shifts running give the player nobody twice, and in time everybody', () => {
   for (const kind of KINDS) {
     const recent = [], rnd = dice(11), seen = new Set(), towns = new Set(), from = new Set(), fares = new Set(); let was = new Set();
-    for (let n = 0; n < 12; n++) {
-      const l = newShift(kind, recent, rnd).filter((j) => !j.last), now = new Set(l.map((j) => j.person || j.cargo));
+    for (let n = 0; n < 24; n++) {
+      const { mine } = newShift(kind, recent, rnd), now = new Set(mine.map(what));
       for (const id of now) { assert.ok(!was.has(id), `${id} is back at once`); seen.add(id); }
-      for (const j of l) { fares.add(fareFor(j, 500)); if (j.group === 'out') towns.add(j.to); else from.add(j.from); }
+      for (const j of mine) { fares.add(fareFor(j, 500)); if (j.group === 'out') towns.add(j.to); else if (j.group === 'city') from.add(j.from); }
       was = now;
     }
     const J = JOBS[kind];
-    for (const [id] of [...J.city, ...J.out]) assert.ok(seen.has(id), `${id} turned up`);
-    assert.equal(towns.size, TOWNS.length); assert.ok(from.size > 8 && fares.size > 25, `${from.size} corners, ${fares.size} fares`);
+    for (const [id] of [...J.city, ...J.out, ...J.back]) assert.ok(seen.has(id), `${id} turned up`);
+    assert.equal(towns.size, TOWNS.length); assert.ok(from.size > 8 && fares.size > 30, `${from.size} corners, ${fares.size} fares`);
   }
 });
 
-test('leaving a shift early does not bring the same people back', () => {
-  const recent = [], a = newShift('people', recent, dice(3)), b = newShift('people', recent, dice(3));
-  assert.ok(a.filter((j) => b.some((k) => k.person === j.person && !j.last && !k.last)).length === 0);
+test('the other drivers get a way made of road pieces that join up, to the right side of the road', () => {
+  const g = new RoadGraph(W.roads), at = (s) => g.locate(W.ROAD[s.road], s.s);
+  for (const kind of KINDS) for (const j of others(kind, 20, new Set(), new Set(), dice(8))) {
+    const a = at(STOP[j.from]), b = at(STOP[j.to]), { legs, length } = g.route(a, b); let sum = 0;
+    assert.equal(legs[0].edge, a.edge); assert.equal(legs.at(-1).edge, b.edge);
+    legs.forEach((l, i) => { sum += Math.abs(l.b - l.a); if (!i) return; const p = legs[i - 1], end = p.dir > 0 ? p.edge.b : p.edge.a, start = l.dir > 0 ? l.edge.a : l.edge.b; assert.equal(end, start, `${j.from} to ${j.to}, piece ${i}`); });
+    assert.ok(Math.abs(sum - length) < length * 0.06 + 12, `${sum} and ${length}`);
+  }
 });
 
 test('twists change the money and the job, and still can be done well', () => {
@@ -79,6 +96,10 @@ test('twists change the money and the job, and still can be done well', () => {
   }
   assert.ok(fareFor({ ...job('office'), twist: 'rush' }, 400) > fareFor(job('office'), 400) * 1.4);
   assert.ok(fareFor({ ...job('misal'), twist: 'half' }, 400) < fareFor(job('misal'), 400));
+});
+
+test('ice melts, so dawdling costs', () => {
+  assert.ok(ride('ice', { v: 13 }).load > 90); assert.ok(ride('ice', { v: 2.4 }).load < ride('ice', { v: 13 }).load - 10);
 });
 
 test('flowers and balloons blow away at speed, and hens hate the horn', () => {
