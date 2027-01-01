@@ -162,8 +162,8 @@ input[type=range]::-moz-range-thumb { width: 18px; height: 32px; background: var
 .prompt b { font-size: 23px; font-weight: 800; font-style: italic; line-height: 1.05; display: block; } .prompt i { font: 600 15px/1.2 var(--sans); white-space: nowrap; }
 
 /* ---- touch controls ---- */
-/* Clear of the car: beside the pedals, or above them when there is a gas pedal too. */
-.touch-on .gauge { right: calc(var(--r) + 212px); bottom: calc(var(--b) - 2px); width: 88px; }
+/* Clear of the car: above the drift button, or above the pedals when there is a gas pedal too. */
+.touch-on .gauge { right: calc(var(--r) + 207px); bottom: calc(var(--b) + 84px); width: 88px; }
 .touch-on:has(.touch:not(.auto)) .gauge { right: var(--r); bottom: calc(var(--b) + 152px); }
 .touch-on .gauge b { font-size: 33px; inset: 30% 0 auto; } .touch-on .gauge i { font-size: 12px; } .touch-on .gauge em { font-size: 15px; }
 .touch-on .mini { bottom: auto; top: calc(var(--t) + 2px); left: calc(var(--l) + 2px); width: 98px; height: 98px; margin: 0; }
@@ -184,11 +184,11 @@ input[type=range]::-moz-range-thumb { width: 18px; height: 32px; background: var
 .pedals { position: absolute; right: var(--r); bottom: var(--b); display: flex; align-items: flex-end; gap: 12px; }
 .pedal { position: relative; width: 92px; height: 104px; background: #17191f80; border: 3px solid #fff4e0b3; display: grid; place-items: end center; padding-bottom: 9px; transform: skewX(-5deg); }
 .pedal b { font: italic 800 18px/1 var(--sans); color: var(--cream); }
-.pedal.gas { height: 142px; border-color: var(--mint); } .pedal.brake { border-color: var(--red); }
-.auto .pedals { display: grid; grid-template-columns: 112px 78px; gap: 10px 12px; }
-.auto .pedal { width: 112px; } .auto .pedal.horn { height: 54px; grid-area: 1 / 1; } .auto .pedal.brake { height: 116px; grid-area: 2 / 1; }
+.pedal.gas { height: 142px; border-color: var(--mint); } .pedal.brake { border-color: var(--red); } .pedal.drift { position: absolute; right: 104px; bottom: 114px; height: 52px; border-color: var(--sun); } .pedal.drift b { font-size: 16px; }
+.auto .pedals { display: grid; grid-template-columns: 78px 112px 78px; gap: 10px 12px; }
+.auto .pedal { width: 112px; } .auto .pedal.horn { height: 54px; grid-area: 1 / 2; } .auto .pedal.brake { height: 116px; grid-area: 2 / 2; } .auto .pedal.drift { position: relative; inset: auto; width: 78px; height: 78px; grid-area: 2 / 1; align-self: end; }
 /* Speed lever: slide to set how fast the car goes by itself. */
-.lever { grid-area: 1 / 2 / 3 / 3; position: relative; height: 184px; align-self: end; background: #17191fa6; border: 3px solid var(--mint); --v: 0.4; --run: calc(100% - 52px); }
+.lever { grid-area: 1 / 3 / 3 / 4; position: relative; height: 184px; align-self: end; background: #17191fa6; border: 3px solid var(--mint); --v: 0.4; --run: calc(100% - 52px); }
 .lever.over { border-color: var(--red); }
 .lever .fill { position: absolute; inset: auto 0 0; height: calc(26px + var(--run) * var(--v)); background: linear-gradient(#20c997b3, #20c99740); } .lever.over .fill { background: linear-gradient(#ff4b2bb3, #ff4b2b40); }
 .lever u { position: absolute; left: 0; width: 13px; height: 2px; background: #fff4e0a6; }

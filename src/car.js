@@ -10,6 +10,7 @@ export const G = 9.81;
 export const STEP = 1 / 120; // seconds per physics step
 const FALL = 15; // a little heavier than real life so jumps feel planted
 const MAX_LOCK = 0.62;
+export const BITE = 1.36; // brakes stronger than real life: traffic leaves little room
 const PEAK_F = 0.115, PEAK_R = 0.1; // slip angle, in radians, at which each axle grips hardest
 const SPRING = 150, DAMP = 13.5; // ride: about 2 Hz, settles after one bounce
 const SAG = FALL / SPRING; // how far the body can rise before the wheels hang free
@@ -43,10 +44,10 @@ export function hands(car, dt, off = null) {
   const c = car.input, v = Math.abs(car.vf), k = car.spec.car.hands || 1, go = (car.did ||= { s: 0, b: 0, t: 0 });
   // Thumbs and sticks already say how much; keys only say yes or no.
   const fine = Math.abs(c.steer) < 0.99 ? 1.7 : 1, want = c.steer, a = Math.abs(go.s);
-  const turn = c.handbrake ? 6 : Math.abs(want) < a || want * go.s < 0 ? 5.5 * Math.sqrt(k) : (a < 0.45 ? lerp(4.6, 2.5, clamp01(v / 20)) : lerp(3.2, 1.15, clamp01(v / 18))) * k * fine;
+  const turn = c.handbrake ? 6 : Math.abs(want) < a || want * go.s < 0 ? 5.5 * Math.sqrt(k) : (a < 0.45 ? lerp(4.3, 2.2, clamp01(v / 20)) : lerp(4.6, 2.2, clamp01(v / 20))) * k * fine;
   c.steer = go.s = approach(go.s, want, turn * dt);
-  c.brake = go.b = approach(go.b, c.brake, (c.brake < go.b ? 8 : go.b < 0.35 ? 3.6 : 1.5) * k * fine * dt);
-  c.throttle = go.t = approach(go.t, c.throttle, (c.throttle < go.t ? 8 : 2.4) * k * dt);
+  c.brake = go.b = approach(go.b, c.brake, (c.brake < go.b ? 10 : car.vf < 1 ? 12 : go.b < 0.35 ? 4.5 : 3.2) * k * fine * dt);
+  c.throttle = go.t = approach(go.t, c.throttle, (c.throttle < go.t ? 8 : car.vf < -0.3 ? 9 : 2.8) * k * dt);
   if (off != null && Math.abs(want) < 0.02 && a < 0.05 && v > 4 && car.vf > 0 && !c.handbrake && Math.abs(off) < 0.16) c.steer += clamp(-off * 1.5, -0.1, 0.1) * clamp01((v - 4) / 5);
 }
 
@@ -139,17 +140,20 @@ export class Car {
     // Grip follows the load on the tyres: a little more in a dip, less over a crest.
     const muA = this.latLimit(v, sGrip) * Math.pow(clamp(this.load, 0.05, 1.5), 0.85);
     let aLong = 0;
-    // Holding the brake stops the car first and only then backs up.
-    this.still = inp.brake > 0.05 && Math.abs(vf) < 0.5 ? this.still + dt : 0;
-    const reverse = inp.brake > 0.05 && inp.throttle < 0.05 && (vf < -0.3 || this.still > 0.28);
+    // One pedal: holding the brake stops the car, and a moment later backs up. Pressed while standing, it backs up at once.
+    const pressed = inp.brake > 0.05;
+    if (!pressed) this.still = av < 0.25 ? 1 : 0;
+    else if (av < 0.5) this.still += dt;
+    else if (vf > 0) this.still = 0;
+    const reverse = pressed && inp.throttle < 0.05 && (vf < -0.3 || this.still > 0.18);
     if (reverse) {
-      aLong = vf > -11 ? -5.5 * brake : 0;
+      aLong = vf > -12 ? -Math.min(7.5, muA) * brake : 0;
       brake = 0;
     } else if (throttle > 0.01) {
       const push = Math.min(this.pm / Math.max(4, av), muA * sp.awd * lerp(1, 0.9, this.slide));
-      aLong = (vf < -0.5 ? muA * 0.8 : push) * throttle * (this.shiftT > 0 ? 0.35 : 1) * (inp.handbrake ? 0.12 : 1);
+      aLong = (vf < -0.5 ? Math.min(sp.brake * BITE * G, muA * 1.3) : push) * throttle * (this.shiftT > 0 ? 0.35 : 1) * (inp.handbrake ? 0.12 : 1);
     } else if (av > 0.6) aLong = -Math.sign(vf) * (vf < 0 ? 2.4 : 1.3 + 0.014 * av); // engine braking
-    const brk = Math.min(sp.brake * G * (sGrip * 0.9 + 0.1) * (1 + sp.aero * 0.8 * (v / 90) ** 2), muA * 1.08);
+    const brk = Math.min(sp.brake * BITE * G * (sGrip * 0.9 + 0.1) * (1 + sp.aero * 0.8 * (v / 90) ** 2), muA * 1.42);
     let aBrake = brake * brk;
     if (inp.handbrake) aBrake = Math.max(aBrake, 0.5 * G * sGrip);
     const vTop = sp.vTop * sSpeed;
@@ -162,7 +166,7 @@ export class Car {
     // --- slide state ---
     const slip = v > 2 ? wrapAngle(this.h - Math.atan2(this.vx, this.vz)) : 0; // nose left of travel = positive
     this.slip = slip;
-    if (inp.handbrake && vf > 7 && contact > 0.5) this.slide = approach(this.slide, 1, 6 * dt);
+    if (inp.handbrake && vf > 5.5 && contact > 0.5) this.slide = approach(this.slide, 1, 9 * dt);
     else {
       // Throttle and steering in keep a drift alive; steering against it brings the tail back gently.
       const into = st * Math.sign(slip), holding = Math.abs(slip) > 0.24 && throttle > 0.15 && Math.abs(into) > 0.12 && vf > 8;
@@ -185,7 +189,7 @@ export class Car {
     const dyn = clamp(travelF * 0.9 + st * pushed * PEAK_F, -MAX_LOCK, MAX_LOCK), slow = st * MAX_LOCK;
     const delta = (this.delta = lerp(slow, dyn, w));
     // Braking and driving use up some of what the tyres have for cornering.
-    const useB = Math.min(0.72, aBrake / Math.max(1, muA)) * (1 - 0.25 * Math.abs(this.steer));
+    const useB = Math.min(0.62, aBrake / Math.max(1, muA)) * (1 - 0.25 * Math.abs(this.steer));
     const useD = Math.min(clamp(0.28 + 0.24 * sp.drift, 0.4, 0.62), Math.max(0, aLong) / Math.max(1, muA));
     const gripF = muA * 2 * nf * Math.sqrt(1 - useB * useB) * 0.5;
     const gripR = muA * 2 * nr * Math.sqrt(1 - Math.max(useB * 0.6, useD) ** 2) * 0.545;
@@ -205,11 +209,11 @@ export class Car {
     else if (throttle > 0.1) slipWant = out ? Math.max(0, st * Math.sign(slip)) * Math.sign(slip) * Math.min(0.85, (0.32 + 0.3 * throttle) * sp.drift * (1 + 0.45 * surf.loose * (1 - rally * 0.4))) : st * 0.2 * throttle;
     // How fast the tail may come round: out with the handbrake, back in, and back in against the lock.
     const against = out && !inp.handbrake && st * Math.sign(slip) < -0.12;
-    const swing = inp.handbrake ? 1.5 : against ? 1.05 : 2;
+    const swing = inp.handbrake ? 2.1 : against ? 1.05 : 2;
     const aSlide = muA * lerp(1, 0.86, S) * lerp(1, 0.5, spin);
     const latForce = -clamp(vl / 0.06, -aSlide, aSlide); // body-axis tyre force
     const turnRate = v > 2 ? (latForce * Math.cos(slip)) / v : 0; // how fast the travel direction turns
-    const rSlide = clamp(turnRate + clamp((slipWant - slip) * (inp.handbrake ? 4.6 : 3.4), -swing, swing), -2.6, 2.6);
+    const rSlide = clamp(turnRate + clamp((slipWant - slip) * (inp.handbrake ? 5.6 : 3.4), -swing, swing), -2.6, 2.6);
     const turnSlide = (rSlide - this.r) * 8;
 
     const mix = vf > 3 ? S : 0;
@@ -230,9 +234,9 @@ export class Car {
     if (S > 0.05 && v > 5) {
       // The tyre force across a sliding car mostly slows it; give most of that back so drifts keep flowing.
       const lost = Math.abs(aLat) * Math.abs(Math.sin(slip));
-      a += lost * 0.5 * S * (throttle > 0.1 ? 1 : 0.4);
+      a += lost * S * (throttle > 0.1 ? 0.85 : 0.2);
       // A shallow slide keeps its speed, a deep one scrubs it off however strong the engine is.
-      const most = (lerp(3, -1.6, smoothstep(0.18, 0.55, Math.abs(slip))) + lost) / Math.max(0.4, Math.cos(slip));
+      const most = (lerp(3, -0.5, smoothstep(0.2, 0.7, Math.abs(slip))) + lost) / Math.max(0.4, Math.cos(slip));
       a = Math.min(a, lerp(Math.max(a, most), most, S));
     }
     vf += a * dt;

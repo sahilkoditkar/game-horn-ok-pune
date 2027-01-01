@@ -7,7 +7,7 @@ import { Traffic } from './traffic.js';
 import { Others } from './others.js';
 import { PlayerView } from './player.js';
 import { Particles, Skids, Debris } from './fx.js';
-import { speedOf, speedUnit, Hud } from './hud.js';
+import { speedOf, speedUnit, farOf, Hud } from './hud.js';
 import { Car, STEP, hands } from './car.js';
 import { CAR, carSpec, REGIONS } from './data.js';
 import { Stands, SWAP } from './roam.js';
@@ -211,7 +211,7 @@ export class HireMode {
   _stay(at) { this._place(at.x, at.z, at.h); const n = this._nearestRoad(at.x, at.z); this.safe = { ...n, h: at.h }; }
   /** Nobody to pick up and no clock: the whole city to drive about in. */
   _roam(at) {
-    this.graph.uturn = 150;
+    this.graph.uturn = 150; this.driven = 0;
     this.todo = []; this.done = []; this.earned = 0; this.phase = 'free'; this.fresh = true; this.recent = null;
     this.st = this.br = this.th = 0;
     if (at) this._stay(at); else {
@@ -496,7 +496,7 @@ export class HireMode {
     this._pullUp(i); this._mind(i, dt);
     if (this.phase === 'boom') { i.throttle = i.steer = 0; i.brake = car.vf > 0.5 ? 0.8 : 0; }
     this.acc += Math.min(dt, 0.1);
-    while (this.acc >= STEP) { this.acc -= STEP; car.step(STEP, world); this.trip?.update(STEP, car); }
+    while (this.acc >= STEP) { this.acc -= STEP; car.step(STEP, world); this.driven += car.speed * STEP; this.trip?.update(STEP, car); }
     if (nr?.road && nr.edge < -0.5 && car.speed > 3) this.safe = { road: nr.road, s: nr.s, h: car.h };
     if (world.drowned(car)) { audio.burst(0.6, 900, { vol: 0.5, to: 200 }); this.reset(); this.trip?.hit(0.6); hud.toast('Pulled out of the water'); this.app.fade(); }
 
@@ -534,7 +534,7 @@ export class HireMode {
       }
     } else if (this.goal && (this.offT = (this.offT || 0) + dt) > 1) { this.offT = 0; const g = this.goal; if (!this._route()) this.goal = g; }
     hud.frame++;
-    if (hud.frame % 6 === 0) { this.line.update(this.guide); hud.turn(this.guide); this._panel(); hud.set('cash', rupees(book.cash)); hud.set('region', this._area()); }
+    if (hud.frame % 6 === 0) { this.line.update(this.guide); hud.turn(this.guide); this._panel(); hud.set('cash', this.job === 'roam' ? farOf(this.driven) : rupees(book.cash)); hud.set('region', this._area()); }
     hud.gauge(car);
     if (hud.frame % 2 === 0) hud.worldMap(car, view.pose.h, this.guide, this.traffic.cars, this.marks ||= this.places);
     if (hud.frame % 20 === 0) this.marks = null;

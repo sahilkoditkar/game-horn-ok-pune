@@ -8,13 +8,16 @@ import { save } from './save.js';
 import { G } from './car.js';
 import { clamp } from './util.js';
 
+/** Sideways on purpose: no help then, it would only end the fun. */
+const drifting = (car) => car.slide > 0.5 && Math.abs(car.slip) > 0.2;
+
 /**
  * Brake assist: looks along the road and lifts or brakes in time for the next bend.
  * dir is +1 or -1, whichever way the car follows the road.
  */
 function brakeAssist(car, inp, path, s, dir = 1) {
   const v = car.vf;
-  if (v < 12 || inp.handbrake) return;
+  if (v < 12 || inp.handbrake || drifting(car)) return;
   const a = car.spec.brake * G * 0.62;
   let over = 0;
   for (let d = 4; d < Math.min(260, v * 3.4); d += 8) {
@@ -78,6 +81,7 @@ export class PlayerView {
     if (want < 0.5) { c.throttle = 0; c.brake = car.vf > 0.4 ? 0.4 : 0; return; }
     if (t.cruise >= t.top) return; // all the way up: everything it has
     c.throttle = clamp(0.16 + err * 0.3, 0, (car.spec.car.id === 'truck' ? 0.5 : 0.26) + want / 42);
+    if (c.handbrake || drifting(car)) { c.throttle = Math.max(c.throttle, 0.7); c.brake = 0; return; }
     c.brake = err < -1.2 ? clamp((-err - 1.2) * 0.07, 0, 0.42) : 0;
   }
 

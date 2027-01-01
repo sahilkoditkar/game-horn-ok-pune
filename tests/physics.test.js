@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Car, SURFACE } from '../src/car.js';
+import { Car, SURFACE, hands } from '../src/car.js';
 import { carSpec, CARS, HIRE } from '../src/data.js';
 import { collideCars } from '../src/crash.js';
 
@@ -102,5 +102,26 @@ test('the handbrake slows the car under power, a deep drift scrubs speed, opposi
     let other = 0;
     run(b, 1.2, { throttle: 1, steer: 1 }, (c) => { other = Math.min(other, c.slip); });
     assert.ok(Math.abs(b.slip) < 0.14 && other > -0.2, `${id}: ends at ${b.slip}, swung to ${other}`);
+  }
+});
+
+test('one key: holding the brake stops the car and then backs it up, the throttle turns that round', () => {
+  for (const [id, stop, metres] of [['taxi', 1.15, 8.5], ['truck', 1.45, 10.5], ['zippy', 1.1, 8], ['deccan', 1, 7.5]]) {
+    const drive = (c, inp, done) => {
+      let t = 0;
+      for (; t < 6 && !done(c); t += DT * 2) { Object.assign(c.input, { throttle: 0, brake: 0, steer: 0, handbrake: false }, inp); hands(c, DT * 2); c.step(DT, flat()); c.step(DT, flat()); }
+      return t;
+    };
+    const c = make(id, 50 / 3.6);
+    const halt = drive(c, { brake: 1 }, (q) => q.vf < 0.15), z = c.z;
+    assert.ok(halt < stop && z < metres, `${id} stops in ${halt.toFixed(2)} s, ${z.toFixed(1)} m`);
+    assert.ok(drive(c, { brake: 1 }, (q) => q.vf < -2) < 0.7, `${id} backs up soon after`);
+    drive(c, { brake: 1 }, (q) => q.vf < -5);
+    assert.ok(drive(c, { throttle: 1 }, (q) => q.vf > 2) < 1.5, `${id} goes forward again`);
+    // Letting go of the brake never makes the car creep backwards.
+    const d = make(id, 8);
+    drive(d, { brake: 1 }, (q) => q.vf < 0.15); const at = d.z;
+    for (let i = 0; i < 120; i++) { Object.assign(d.input, { throttle: 0, brake: 0 }); hands(d, DT); d.step(DT, flat()); }
+    assert.ok(d.z > at - 0.05 && Math.abs(d.vf) < 0.05, `${id} stands still`);
   }
 });

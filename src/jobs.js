@@ -1,6 +1,6 @@
 // Horn OK Pune: who wants to go where, what they are carrying, and how well the ride is going.
 // Pure logic, no rendering. Trip.update() is fed the car once per physics step.
-import { SURFACE } from './car.js';
+import { SURFACE, BITE } from './car.js';
 import { clamp, clamp01, damp } from './util.js';
 import { roads, waterAt, inland, cityDist, FAIR } from './worlddef.js';
 import { PEOPLE, CARGO } from './folk.js';
@@ -287,7 +287,9 @@ export class Trip {
     this.t += dt; this.quiet = Math.max(0, this.quiet - dt);
     this.horns = Math.max(0, this.horns - dt * 0.35);
     // What people feel is the push that lasts, not one twitch.
-    this.push = damp(this.push || 0, Math.hypot(car.ax, car.ay), 6, dt);
+    // The brakes are stronger than real ones; nobody on board holds that against the driver.
+    const ax = car.ax * car.vf < 0 ? car.ax / BITE : car.ax;
+    this.push = damp(this.push || 0, Math.hypot(ax, car.ay), 6, dt);
     const force = this.push, shake = Trip.shake(car), kmh = car.speed * 3.6;
     this.force = force; this.shaking = shake;
     this.calm = force < 2.6 && shake < 0.12 ? this.calm + dt : 0;
@@ -317,7 +319,7 @@ export class Trip {
         // The liquid swings like a pendulum: it lags behind the car and overshoots.
         const n = 4, h = dt / n, k = 20, f = 2.6;
         for (let i = 0; i < n; i++) {
-          this.wx += (-car.ay - k * this.sx - f * this.wx) * h; this.wz += (-car.ax - k * this.sz - f * this.wz) * h;
+          this.wx += (-car.ay - k * this.sx - f * this.wx) * h; this.wz += (-ax - k * this.sz - f * this.wz) * h;
           this.sx += this.wx * h; this.sz += this.wz * h;
         }
         // A fuller pot spills sooner.

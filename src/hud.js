@@ -5,6 +5,8 @@ import { save } from './save.js';
 import { clamp } from './util.js';
 
 export const speedOf = (ms) => (save.settings.units === 'mph' ? ms * 2.23694 : ms * 3.6);
+/** A distance in metres as the player likes to read it. */
+export const farOf = (m) => { const mph = save.settings.units === 'mph', d = m / (mph ? 1609.344 : 1000); return `${d.toFixed(d < 100 ? 1 : 0)} ${mph ? 'mi' : 'km'}`; };
 export const speedUnit = () => (save.settings.units === 'mph' ? 'mph' : 'km/h');
 export const starRow = (n, of = 3) => `<span class="stars" aria-label="${n} of ${of} stars">${'★'.repeat(n)}<i>${'★'.repeat(of - n)}</i></span>`;
 

@@ -64,7 +64,7 @@ export class TouchControls {
     }[L];
     this.root.className = `touch t-${L}${auto ? ' auto' : ''}`;
     this.root.innerHTML = `${left}
-      <div class="pedals"><button class="pedal horn tap" data-act="horn"><b>HORN</b></button><div class="pedal brake" data-hold="brake"><i></i><b>BRAKE</b></div>${gas}</div>
+      <div class="pedals"><button class="pedal horn tap" data-act="horn"><b>HORN</b></button><div class="pedal drift" data-hold="hand"><b>DRIFT</b></div><div class="pedal brake" data-hold="brake"><i></i><b>BRAKE</b></div>${gas}</div>
       <div class="touch-top"><button class="tap" data-act="pause" aria-label="Pause">${icon('pause')}</button><button class="tap" data-act="map" aria-label="Map">${icon('map')}</button><button class="tap" data-act="camera" aria-label="Camera">${icon('camera')}</button><button class="tap" data-act="reset" aria-label="Reset car">${icon('reset')}</button></div>`;
     this.hold = { left: 0, right: 0 };
     for (const el of this.root.querySelectorAll('[data-hold]')) this._hold(el, el.dataset.hold);
