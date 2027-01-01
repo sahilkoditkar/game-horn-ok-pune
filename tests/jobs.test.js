@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as W from '../src/worlddef.js';
 import { RoadGraph } from '../src/nav.js';
-import { STOPS, STOP, TOWNS, JOBS, TWISTS, BOARD, MINE, newShift, others, inTown, fareFor, PEOPLE, CARGO, Trip, jobTitle } from '../src/jobs.js';
+import { STOPS, STOP, TOWNS, JOBS, TWISTS, BOARD, MINE, newShift, needs, others, inTown, fareFor, PEOPLE, CARGO, Trip, jobTitle } from '../src/jobs.js';
 
 /** The same draw every time. */
 const dice = (n) => () => { n = (n * 1664525 + 1013904223) % 4294967296; return n / 4294967296; };
@@ -149,4 +149,29 @@ test('everyone has something to say about every ending', () => {
   for (const p of Object.values(PEOPLE)) for (const k of [0, 1, 2, 3, 'start', 'hail', 'low']) assert.ok(p.say[k], `${p.name}: ${k}`);
   // The kadhi travels with Mr. Kulkarni, who does the talking at the end.
   for (const c of Object.keys(CARGO).filter((k) => k !== 'kadhi')) for (const k of [0, 1, 2, 3, 'start', 'hail', 'low']) assert.ok(CARGO[c].say[k], `${c}: ${k}`);
+});
+
+test('what the card says a customer wants is what they pay for', () => {
+  const all = [...Object.keys(PEOPLE).map((person) => ({ id: 'x', person, name: 'A' })), ...Object.keys(CARGO).map((cargo) => ({ id: 'x', cargo, giver: ['A'] }))];
+  const say = { fast: /fast|quick|dawdle/i, slow: /slow|gentl|peace|calm|under|above|hate/i };
+  for (const j of all) {
+    const n = needs(j), q = j.person ? PEOPLE[j.person] : CARGO[j.cargo], name = j.person || j.cargo;
+    assert.ok(n.rules.length || n.max || n.min, `${name} has no hint`);
+    assert.equal(n.max, q.fast || q.wind || 0, `${name}: wrong speed limit`);
+    assert.ok(!(n.pace === 'fast' && n.max), `${name}: fast with a speed limit`);
+    if (say[n.pace]) assert.match(q.wants, say[n.pace], `${name}: words and card disagree`);
+    if (q.horn >= 5) assert.ok(n.rules.some((r) => r[0] === 'horn'), `${name} minds the horn`);
+  }
+});
+
+test('the card warns while it is going wrong, and says afterwards what it cost', () => {
+  const car = (o) => ({ ax: 0, ay: 0, speed: 12, slip: 0, gap: 0, surface: 'asphalt', ...o });
+  const run = (job, c, secs) => { const t = new Trip({ id: 'x', group: 'city', base: 50, rate: 1, name: 'A', giver: ['A'], ...job }, 600); for (let i = 0; i < secs * 60; i++) t.update(1 / 60, car(c)); return t; };
+  assert.equal(run({ person: 'family' }, {}, 5).alert, null);
+  assert.equal(run({ person: 'family' }, { speed: 30 }, 2).alert, 'fast');
+  assert.equal(run({ person: 'family' }, { speed: 30 }, 6).blame, 'went too fast');
+  assert.equal(run({ person: 'family' }, { ay: 9 }, 2).alert, 'hard');
+  assert.equal(run({ person: 'student' }, { speed: 3 }, 12).alert, 'time');
+  assert.equal(run({ cargo: 'pots' }, { surface: 'dirt' }, 2).alert, 'bumps');
+  assert.equal(run({ person: 'student' }, { speed: 20 }, 8).blame, '');
 });

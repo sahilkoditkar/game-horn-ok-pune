@@ -7,7 +7,7 @@ import { Traffic } from './traffic.js';
 import { Others } from './others.js';
 import { PlayerView } from './player.js';
 import { Particles, Skids, Debris } from './fx.js';
-import { Hud } from './hud.js';
+import { speedOf, speedUnit, Hud } from './hud.js';
 import { Car, STEP } from './car.js';
 import { CAR, carSpec, REGIONS } from './data.js';
 import { CityLife } from './citylife.js';
@@ -16,7 +16,7 @@ import { setDetail } from './clay.js';
 import { lookFrom } from './troop.js';
 import { townNear } from './towns.js';
 import { PUNE_TRAFFIC, BED } from './vehicles.js';
-import { STOPS, STOP, TOWNS, BOARD, MINE, newShift, others, Trip, fareFor, twistOf, jobTitle, jobColor, jobWants } from './jobs.js';
+import { STOPS, STOP, TOWNS, BOARD, MINE, newShift, others, Trip, fareFor, twistOf, jobTitle, jobColor, jobWants, needs } from './jobs.js';
 import { beamTexture } from './textures.js';
 import { audio } from './audio.js';
 import { save, store } from './save.js';
@@ -27,6 +27,14 @@ export const rupees = (n) => `₹${Math.round(n).toLocaleString('en-IN')}`;
 export const VEHICLE = { people: 'taxi', cargo: 'truck' };
 const TALL = { cake: 3, speakers: 1.8, balloons: 2.4, house: 1.5 }; // how much more they lean
 const BUSY = new Set(['farmer', 'dhol', 'tasha', 'band', 'warkari', 'dancer', 'office']); // their hands are full
+/** How to drive for somebody, in two words, and what to do when it is going wrong. */
+const PACE = { fast: 'Go fast', steady: 'No rush', slow: 'Go slow' };
+const FIX = { time: 'Faster!', hard: 'Too rough!', fast: 'Slow down!', bumps: 'Mind the bumps!', hit: 'No knocks!', horn: 'No horn!' };
+const round5 = (kmh, up) => Math[up ? 'ceil' : 'floor'](speedOf(kmh / 3.6) / 5) * 5;
+function needsCard(n, alert = null) {
+  const speed = n.max ? `up to ${round5(n.max)} ${speedUnit()}` : n.min ? `${round5(n.min, true)} ${speedUnit()} or more` : n.pace === 'steady' ? 'smooth beats quick' : '';
+  return `<div class="need ${alert ? 'bad' : n.pace}"><b>${alert ? FIX[alert] : PACE[n.pace]}</b><em>${speed}</em></div>${n.rules.length ? `<ul class="rules">${n.rules.map(([id, t]) => `<li class="${alert && id === alert ? 'bad' : ''}">${t}</li>`).join('')}</ul>` : ''}`;
+}
 const ROCKETS = ['#ff4b2b', '#ffc83d', '#4dabf7', '#69db7c', '#f783ac', '#fff4e0'];
 
 /** Money and best shifts. */
@@ -207,7 +215,7 @@ export class HireMode {
       if (j.cargo) folk.push(j.person ? this._stand(stop, 'aaji', 1, { load: 'pot' }, 1.1) : this._stand(stop, j.giver[1], j.giver[2], { wave: !BUSY.has(j.giver[1]) }));
       if (j.cargo && !j.person) { const c = cargoMesh(j.cargo); c.scale.setScalar(0.62); c.position.set(stop.wx + Math.sin(stop.h) * 1.9, this.world.height(stop.wx, stop.wz), stop.wz + Math.cos(stop.h) * 1.9); c.rotation.y = stop.h + Math.PI / 2; this.scene.add(c); folk.push(c); }
       const to = STOP[j.to]; j.fare ??= fareFor(j, this._far(stop, to));
-      return { ...stop, id: 'job-' + j.id, stop, job: j, name: jobTitle(j), sub: `${rupees(j.fare)} to ${to.name} · ${twistOf(j)?.text || jobWants(j)}`, info: j.hail, type: j.cargo && !j.person ? 'crate' : 'job', label: true, color, folk, ring: new Ring(this.scene, stop, j.cargo && !j.person ? 'crate' : 'job', color, this.world.height(stop.x, stop.z)) };
+      return { ...stop, id: 'job-' + j.id, stop, job: j, name: jobTitle(j), sub: `${rupees(j.fare)} to ${to.name} · <b>${PACE[needs(j).pace]}</b> · ${twistOf(j)?.text || jobWants(j)}`, info: j.hail, type: j.cargo && !j.person ? 'crate' : 'job', label: true, color, folk, ring: new Ring(this.scene, stop, j.cargo && !j.person ? 'crate' : 'job', color, this.world.height(stop.x, stop.z)) };
     });
     this.phase = 'look';
     // The nearest one first.
@@ -230,7 +238,8 @@ export class HireMode {
     this.setRoute(this.drop);
     this.trip = new Trip(j, this.guide?.route.length ?? Math.hypot(to.x - from.x, to.z - from.z) * 1.4);
     audio.ui('buy');
-    this.hud.banner(to.name, `${rupees(this.trip.fare)} fare · ${jobWants(j)}`, 2600, 'good');
+    this.warn = null;
+    this.hud.banner(`${PACE[this.trip.needs.pace]}!`, jobWants(j), 3600, 'good');
   }
 
   /** The trip is over, well or badly. */
@@ -240,7 +249,7 @@ export class HireMode {
     this._speak();
     book.cash += pay.total; book.save();
     this.earned += pay.total;
-    this.done.push({ job: j, title: jobTitle(j), color: jobColor(j), to: this.drop.name, stars, over: trip.over, ...pay });
+    this.done.push({ job: j, title: jobTitle(j), color: jobColor(j), to: this.drop.name, stars, over: trip.over, blame: trip.blame, ...pay });
     // Everyone gets out and goes on their way.
     if (at || trip.over === 'quit') {
       const spot = at || this._here();
@@ -256,7 +265,7 @@ export class HireMode {
       if (stars > 1) this.fx.particles.confetti(c.x, c.y + 1, c.z, stars * 22);
       audio.chime(stars === 3);
       const extra = [pay.tip && `tip ${rupees(pay.tip)}`, pay.quick && `quick ${rupees(pay.quick)}`, pay.style && `style ${rupees(pay.style)}`].filter(Boolean).join(' + ');
-      this.hud.banner(rupees(pay.total), `${'★'.repeat(stars)}${'☆'.repeat(3 - stars)} ${extra ? 'with ' + extra : 'no tip'}`, 3200, 'good');
+      this.hud.banner(rupees(pay.total), `${'★'.repeat(stars)}${'☆'.repeat(3 - stars)} ${trip.blame || (extra ? 'with ' + extra : 'no tip')}`, 3200, 'good');
     } else { audio.ui('no'); this.hud.banner(trip.over === 'boom' ? 'BOOM!' : trip.over === 'quit' ? 'They got out!' : 'Ruined!', 'No fare for this one', 3000); }
     this.phase = 'pause'; this.wait = 3.4;
   }
@@ -590,15 +599,21 @@ export class HireMode {
     const l = this.trip?.lines.pop();
     if (l) { this.trip.lines.length = 0; this.bubble.innerHTML = `<b>${l.who}</b><span>${l.text}</span>`; this.bubble.hidden = false; this.bubbleT = 3.8; this.bubble.style.animation = 'none'; void this.bubble.offsetWidth; this.bubble.style.animation = ''; audio.chirp(); } else if ((this.bubbleT -= dt) < 0) this.bubble.hidden = true;
   }
+  /** What is upsetting the customer right now. It stays up for a moment, so that it can be read. */
+  _warn() {
+    const t = this.trip, now = t.alert || (t.t - (t.knock ?? -9) < 1.5 && t.lost.hit ? 'hit' : t.t - (t.hooted ?? -9) < 1.5 ? 'horn' : null);
+    if (now) this.warn = { now, until: t.t + 1.2 };
+    return this.warn && t.t < this.warn.until ? this.warn.now : null;
+  }
   _panel() {
     const t = this.trip;
     let h = '';
     if (t) {
       const bar = (name, v, note = '') => `<div class="tm ${v < 28 ? 'bad' : v < 60 ? 'mid' : ''}"><label>${name}</label><em>${note || Math.round(v) + '%'}</em><div class="bar"><i style="width:${Math.round(v)}%"></i></div></div>`;
-      h = `<h4 style="--c:${jobColor(t.job)}">${jobTitle(t.job)}</h4>${t.p ? bar('Patience', t.patience) : ''}${t.c ? bar(t.c.meter, t.load) : ''}${t.c && !t.p ? bar('Quick bonus', t.prompt * 100, rupees(t.pay().quick)) : ''}`;
+      h = `<h4 style="--c:${jobColor(t.job)}">${jobTitle(t.job)}</h4>${needsCard(t.needs, this._warn())}${t.p ? bar('Patience', t.patience) : ''}${t.c ? bar(t.c.meter, t.load) : ''}${t.c && !t.p ? bar('Quick bonus', t.prompt * 100, rupees(t.pay().quick)) : ''}`;
     } else if (this.phase === 'look' && this.goal?.job) {
       const j = this.goal.job;
-      h = `<h4 style="--c:${jobColor(j)}">${jobTitle(j)}</h4><p class="fare"><b>${rupees(j.fare)}</b> to ${STOP[j.to].name}</p><p class="say">“${j.hail}”</p><p class="w">${jobWants(j)}</p>${twistOf(j) ? `<p class="tw">${twistOf(j).text}</p>` : ''}`;
+      h = `<h4 style="--c:${jobColor(j)}">${jobTitle(j)}</h4><p class="fare"><b>${rupees(j.fare)}</b> to ${STOP[j.to].name}</p><p class="say">“${j.hail}”</p>${needsCard(needs(j))}<p class="w">${jobWants(j)}</p>${twistOf(j) ? `<p class="tw">${twistOf(j).text}</p>` : ''}`;
     }
     if (this.tip && this.phase === 'look') h += `<p class="tip">${this.tip}</p>`;
     if (h !== this.ph) { this.ph = h; this.panel.innerHTML = h; this.panel.hidden = !h; }

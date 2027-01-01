@@ -22,7 +22,7 @@ export const PEOPLE = {
     },
   },
   guruji: {
-    who: 'Late for a puja', wants: 'On time, but the kalash is full', color: '#ffa94d', faces: [['Joshi Guruji', ['warkari', 0, 0]], ['Kelkar Guruji', ['kurta', 2, 0]]],
+    who: 'Late for a puja', wants: 'Quickly, but softly round corners: the kalash is full', color: '#ffa94d', faces: [['Joshi Guruji', ['warkari', 0, 0]], ['Kelkar Guruji', ['kurta', 2, 0]]],
     time: 3.1, sway: 5.6, upset: 3.2, hit: 26, fast: 0, thrill: 0, horn: 5,
     say: {
       hail: ['Three pujas before lunch. The first one began already.', 'The muhurta is at eleven sharp. It does not wait.'], start: ['Shubham bhavatu. Now, quickly!', 'Ganpati first, then second gear.'], sway: ['The holy water is on my dhoti!', 'Slowly, the coconut is loose!'], bump: ['Arre, the kumkum!'], hit: ['Hari Om! What was that?'], slow: ['Even the planets move faster.'], low: 'They have started with somebody else.', horn: ['The bell is for the temple.'], calm: ['Peaceful. Like a proper mantra.'],
@@ -47,7 +47,7 @@ export const PEOPLE = {
     },
   },
   office: {
-    who: 'On an important call', wants: 'Quick but quiet', color: '#ffb03a', faces: [['Mr. Kulkarni', ['office', 0, 0]], ['Mr. Bhosale', ['office', 1, 0]]],
+    who: 'On an important call', wants: 'Quickly and quietly: he is on a call', color: '#ffb03a', faces: [['Mr. Kulkarni', ['office', 0, 0]], ['Mr. Bhosale', ['office', 1, 0]]],
     time: 2.5, sway: 7, upset: 3.5, hit: 20, fast: 0, thrill: 0, horn: 7,
     say: {
       hail: ['Yes, yes, I am nearly there… Jaaycha ka?', 'Hello? I am in the lift, boss. (Taxi!)'], start: ['Two minutes away, boss. (Drive!)', 'Yes sir, I can see the building. (Which way?)'], sway: ['Sorry sir, it is the network.', 'I dropped my phone!'], bump: ['That noise? Construction, sir.'],
@@ -65,7 +65,7 @@ export const PEOPLE = {
     },
   },
   vlogger: {
-    who: 'Live to nine followers', wants: 'Action! Near misses and slides', color: '#f06595', faces: [['Neha', ['salwar', 1, 0]], ['Vicky', ['shirt', 4, 0]]],
+    who: 'Live to nine followers', wants: 'Fast and wild: near misses and slides', color: '#f06595', faces: [['Neha', ['salwar', 1, 0]], ['Vicky', ['shirt', 4, 0]]],
     time: 1.6, sway: 99, upset: 0, hit: 8, fast: 0, thrill: 7, horn: -2,
     say: {
       hail: ['Hey guys! We are taking a RANDOM taxi!', 'Dada, do something crazy. I need content.'], start: ['And we are LIVE!', 'Smash that like button. Not that car!'], near: ['Did you SEE that, guys?', 'Eleven followers!'], slide: ['CINEMATIC!', 'Slow motion! Slow motion!'], hit: ['That is the thumbnail!', 'We are fine, guys!'],
@@ -73,7 +73,7 @@ export const PEOPLE = {
     },
   },
   sleeper: {
-    who: 'Home from the night shift', wants: 'Do not wake him: no horn, no jolts', color: '#9775fa', faces: [['Amit, asleep', ['shirt', 3, 0]], ['Sachin, asleep', ['shirt', 0, 0]]],
+    who: 'Home from the night shift', wants: 'Softly: do not wake him', color: '#9775fa', faces: [['Amit, asleep', ['shirt', 3, 0]], ['Sachin, asleep', ['shirt', 0, 0]]],
     time: 5, sway: 4.9, upset: 3.8, hit: 34, fast: 0, thrill: 0, horn: 14,
     say: {
       hail: ['Take me… hmm? Yes. Home. Zzz.', 'Twelve hours of tickets. Wake me when… zzz.'], start: ['Zzz…', 'Have you tried… turning it off… zzz.'], sway: ['Hm? Is the server down?', 'Five more minutes, Aai…'], bump: ['Zz— what? —zz.'], hit: ['I AM AWAKE! What broke?'], low: 'I am too awake to sleep and too tired to shout.', horn: ['WHO? WHAT? Is it Monday?'], calm: ['Zzz…', 'Snrrk… deploy it… zzz.'],
@@ -97,7 +97,7 @@ export const PEOPLE = {
     },
   },
   dancer: {
-    who: 'On stage in ten minutes', wants: 'Quick, but the make-up is wet', color: '#ffd43b', faces: [['Gauri', ['dancer', 2, 0]], ['Gauri and Isha', ['dancer', 2, 0], ['salwar', 0, 1.1]]],
+    who: 'On stage in ten minutes', wants: 'Quickly, but no jerks: the make-up is wet', color: '#ffd43b', faces: [['Gauri', ['dancer', 2, 0]], ['Gauri and Isha', ['dancer', 2, 0], ['salwar', 0, 1.1]]],
     time: 2.1, sway: 7.6, upset: 3.4, hit: 18, fast: 0, thrill: 2, horn: 0,
     say: {
       hail: ['The tabla has started. I can feel it.', 'My hair took four hours. Drive carefully but NOW.'], start: ['One, two, three… drive!'], near: ['What footwork!'], slide: ['That was a perfect pirouette.'], sway: ['My eyeliner is on my ear!', 'Hold the turn, do not throw it!'], hit: ['My ankle bells!'], slow: ['They are on the slow part. So are we.'], low: 'They have sent on the magician instead.',
@@ -121,7 +121,7 @@ export const PEOPLE = {
     },
   },
   family: {
-    who: 'Off on a picnic', wants: 'A comfortable long drive', color: '#ff8fab', faces: [['The Joshi family', ['shirt', 2, 0], ['sari', 1, 1.1], ['kid', 0, 2], ['kid', 1, -0.9]], ['The Gaikwads', ['kurta', 0, 0], ['salwar', 2, 1.1], ['kid', 2, 2], ['kid', 3, -0.9]]],
+    who: 'Off on a picnic', wants: 'No rush: a smooth, comfortable drive', color: '#ff8fab', faces: [['The Joshi family', ['shirt', 2, 0], ['sari', 1, 1.1], ['kid', 0, 2], ['kid', 1, -0.9]], ['The Gaikwads', ['kurta', 0, 0], ['salwar', 2, 1.1], ['kid', 2, 2], ['kid', 3, -0.9]]],
     time: 3.4, sway: 5.6, upset: 3, hit: 24, fast: 96, thrill: 0, horn: 4,
     say: {
       hail: ['All four of us, and the tiffin. Picnic!', 'Holiday! We have packed for a month. It is one day.'], start: ['Bye bye, Pune! Are we there yet?'], sway: ['Baba, I feel sick!', 'The tiffin is open!', 'Hold on to Chintu!'], bump: ['Again! Again!', 'My tea!'],
@@ -139,7 +139,7 @@ export const PEOPLE = {
     },
   },
   band: {
-    who: 'Booked for a wedding', wants: 'Quick, and honk along with the tune', color: '#fa5252', faces: [['Prabhakar Brass Band', ['band', 0, 0], ['band', 1, 1.2], ['band', 2, -1.2]], ['Two trumpets and a drum', ['band', 0, 0], ['band', 2, 1.2]]],
+    who: 'Booked for a wedding', wants: 'Fast, and honk along with the tune', color: '#fa5252', faces: [['Prabhakar Brass Band', ['band', 0, 0], ['band', 1, 1.2], ['band', 2, -1.2]], ['Two trumpets and a drum', ['band', 0, 0], ['band', 2, 1.2]]],
     time: 2, sway: 11, upset: 2, hit: 13, fast: 0, thrill: 3, horn: -5,
     say: {
       hail: ['The groom is on the horse and there is no music!', 'Mind the tuba. It is older than you.'], start: ['And a-one, and a-two, and a-GO!'], near: ['Cymbal crash! Nearly.'], slide: ['Trombone slide!'], sway: ['The tuba is on my foot.'], hit: ['Wrong note! WRONG NOTE!'], slow: ['Is this a funeral?'], low: 'They have hired a man with a phone.', horn: ['Paa-pa-paaa!', 'In tune! Again!', 'You are hired!'],
@@ -147,7 +147,7 @@ export const PEOPLE = {
     },
   },
   warkari: {
-    who: 'On the way to the temple', wants: 'Peaceful: they are singing', color: '#ffe066', faces: [['Three warkaris', ['warkari', 0, 0], ['warkari', 2, 1.2], ['warkari', 3, -1.2]], ['Tukaram Bua and Janabai', ['warkari', 3, 0], ['warkari', 2, 1.2]]],
+    who: 'On the way to the temple', wants: 'No rush: peaceful and smooth, they are singing', color: '#ffe066', faces: [['Three warkaris', ['warkari', 0, 0], ['warkari', 2, 1.2], ['warkari', 3, -1.2]], ['Tukaram Bua and Janabai', ['warkari', 3, 0], ['warkari', 2, 1.2]]],
     time: 5, sway: 5.2, upset: 3, hit: 28, fast: 88, thrill: 0, horn: 4,
     say: {
       hail: ['Ram Krishna Hari! We usually walk. Today, knees.', 'Room for three, and a veena?'], start: ['Gyanba Tukaram! Gyanba Tukaram!'], sway: ['We have lost the second verse.', 'The tulsi! Hold the tulsi!'], bump: ['Hari, Hari!'], hit: ['Vitthala! That was close.'], fast: ['The temple has stood 700 years. It will wait.'], low: 'Walking was quicker for the soul.', horn: ['He is singing in another key.'], calm: ['Vitthal, Vitthal…', 'You have a very peaceful taxi.'],
@@ -155,7 +155,7 @@ export const PEOPLE = {
     },
   },
   newlyweds: {
-    who: 'Off on honeymoon', wants: 'Smooth: they are taking photographs', color: '#faa2c1', faces: [['Mr. and Mrs. Jadhav', ['groom', 0, 0], ['sari', 0, 1.1]]],
+    who: 'Off on honeymoon', wants: 'No rush: keep it smooth for the photographs', color: '#faa2c1', faces: [['Mr. and Mrs. Jadhav', ['groom', 0, 0], ['sari', 0, 1.1]]],
     time: 4, sway: 6, upset: 3, hit: 24, fast: 100, thrill: 0, horn: 2,
     say: {
       hail: ['Just married! Please tie the tin cans on.', 'Our own car is still covered in flowers.'], start: ['Selfie! Say "shrikhand"!'], sway: ['Blurred again!', 'You are sitting on my garland.'], bump: ['That photo is only teeth.'], hit: ['Our first accident together!'], fast: ['We have a whole life, dada. Slowly!'], low: 'Our first argument is about taxis.', horn: ['Yes, yes, everybody knows now.'], calm: ['Look at the hills!', 'One more photo. For my mother.'],
@@ -163,7 +163,7 @@ export const PEOPLE = {
     },
   },
   trekkers: {
-    who: 'Hungry trekkers', wants: 'Home before the misal runs out', color: '#69db7c', faces: [['Riya and Kabir', ['trek', 0, 0], ['trek', 1, 1.1]], ['Kabir, slightly lost', ['trek', 1, 0]], ['Four tired trekkers', ['trek', 0, 0], ['trek', 1, 1.1], ['shirt', 4, 2.1], ['trek', 0, -1.1]]],
+    who: 'Hungry trekkers', wants: 'Fast! The misal at home is running out', color: '#69db7c', faces: [['Riya and Kabir', ['trek', 0, 0], ['trek', 1, 1.1]], ['Kabir, slightly lost', ['trek', 1, 0]], ['Four tired trekkers', ['trek', 0, 0], ['trek', 1, 1.1], ['shirt', 4, 2.1], ['trek', 0, -1.1]]],
     time: 1.9, sway: 99, upset: 0, hit: 10, fast: 0, thrill: 5, horn: 0,
     say: {
       hail: ['Five hours up, and no bus down!', 'The map said "easy". The map lied.'], start: 'To the nearest misal. Fast!', near: ['Whoa! Scarier than the fort!', 'Again!'], slide: ['This beats trekking!'], hit: ['My knees have had worse.'], slow: ['We came down faster on foot.'],
@@ -171,7 +171,7 @@ export const PEOPLE = {
     },
   },
   farmer: {
-    who: 'Vegetables for the market', wants: 'Steady: there are eggs', color: '#94d82d', faces: [['Namdev Kaka', ['farmer', 0, 0]], ['Namdev Kaka and Mavshi', ['farmer', 0, 0], ['sari', 4, 1.1]]],
+    who: 'Vegetables for the market', wants: 'No rush: there are eggs in the basket', color: '#94d82d', faces: [['Namdev Kaka', ['farmer', 0, 0]], ['Namdev Kaka and Mavshi', ['farmer', 0, 0], ['sari', 4, 1.1]]],
     time: 4.6, sway: 5, upset: 3.6, hit: 30, fast: 80, thrill: 0, horn: 3,
     say: {
       hail: ['Ram Ram! Any room for me and my basket?', 'City prices today! If I get there.'], start: 'Easy now. There are eggs under the methi.', sway: ['The eggs, the eggs!', 'My bullocks corner better.'], bump: ['That was one egg.', 'Two eggs.'], hit: ['Omelette!'], fast: ['Is it raining, that you run?'],
@@ -179,7 +179,7 @@ export const PEOPLE = {
     },
   },
   dholi: {
-    who: 'Dhol player, next show in town', wants: 'Speed and noise. Use the horn!', color: '#ff922b', faces: [['Sunny', ['dhol', 0, 0]], ['Sunny and Bunty', ['dhol', 0, 0], ['tasha', 0, 1.4]]],
+    who: 'Dhol player, next show in town', wants: 'Fast and loud: use the horn!', color: '#ff922b', faces: [['Sunny', ['dhol', 0, 0]], ['Sunny and Bunty', ['dhol', 0, 0], ['tasha', 0, 1.4]]],
     time: 1.9, sway: 99, upset: 0, hit: 9, fast: 0, thrill: 4, horn: -5,
     say: {
       hail: ['My pathak is starting without me!', 'One show down, four to go!'], start: 'Play the horn, I will play the dhol!', near: ['Dhin tak!', 'What timing!'], slide: ['Dha dha dhin!'], hit: ['Off the beat!'], slow: ['This is a lullaby.'], low: 'They have given my dhol to my cousin.', horn: ['Dhin!', 'Yes! With the beat!', 'Again! Dhin tak tak!'],

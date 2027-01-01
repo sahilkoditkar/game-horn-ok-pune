@@ -209,6 +209,29 @@ export const twistOf = (j) => (j.twist ? TWISTS[j.person ? 'people' : 'cargo'].f
 export const jobTitle = (j) => j.title || (j.person ? j.name : CARGO[j.cargo].name);
 export const jobColor = (j) => (j.cargo ? CARGO[j.cargo] : PEOPLE[j.person]).color;
 export const jobWants = (j) => j.wants || (j.person ? PEOPLE[j.person] : CARGO[j.cargo]).wants;
+
+/** The customer and the load of a job with today's twist applied: { p, c }, either of which may be null. */
+function dressed(job) {
+  const t = twistOf(job), dress = (q) => ({ ...q, ...(t?.fix ? t.fix(q) : null) });
+  return { p: job.person ? dress(PEOPLE[job.person]) : null, c: job.cargo ? (job.person ? CARGO[job.cargo] : dress(CARGO[job.cargo])) : null };
+}
+/**
+ * How to drive for somebody, in plain words. It is worked out from the numbers that count, so it is always true:
+ * { pace: 'fast' | 'steady' | 'slow', max, min: km/h or 0, rules: [[id, words]] }. The ids are those of Trip.alert.
+ */
+export function needs(job) {
+  const { p, c } = dressed(job), rules = [], max = Math.min(p?.fast || 999, c?.wind || 999) % 999, sway = Math.min(p?.sway ?? 99, c?.sway ?? 99);
+  const soft = (max && max <= 75) || sway <= 4.2, fast = !soft && ((p && p.time <= 3.2) || c?.melt);
+  if (c?.rim) rules.push(['hard', 'No spilling']); else if (sway <= 8) rules.push(['hard', sway <= 5.6 ? 'Gentle corners and brakes' : 'No hard corners']);
+  if (p?.horn >= 5 || c?.horn) rules.push(['horn', 'No horn']); else if (p?.horn < 0) rules.push(['', 'Honk a lot']);
+  if (c?.shake >= 5) rules.push(['bumps', 'No bumps']);
+  if (p?.thrill >= 3 && !c) rules.push(['', 'Close calls and slides pay']);
+  if ((p?.hit >= 26 && !p.fast) || c?.hit >= 40) rules.push(['hit', 'No knocks']);
+  return { pace: soft ? 'slow' : fast ? 'fast' : 'steady', max, min: fast && p?.thrill ? 60 : 0, rules: rules.slice(0, 3) };
+}
+/** What cost the stars, in words. */
+export const BLAME = { time: 'took too long', hard: 'braked or turned too hard', fast: 'went too fast', bumps: 'too many bumps', hit: 'too many knocks', horn: 'too much horn' };
+
 /** What a job pays for a route of dist metres, before tips. */
 export const fareFor = (j, dist) => Math.round(((j.base + dist * 0.12) * j.rate * (twistOf(j)?.pay || 1)) / 5) * 5;
 
@@ -221,9 +244,12 @@ export class Trip {
   /** @param dist length of the route in metres */
   constructor(job, dist) {
     this.job = job; this.dist = dist;
-    const t = (this.twist = twistOf(job)), dress = (q) => ({ ...q, ...(t?.fix ? t.fix(q) : null) });
-    this.p = job.person ? { ...dress(PEOPLE[job.person]), name: job.name || PEOPLE[job.person].name } : null;
-    this.c = job.cargo ? { ...(job.person ? CARGO[job.cargo] : dress(CARGO[job.cargo])), who: (job.giver || CARGO[job.cargo].from[0])[0] } : null;
+    const { p, c } = dressed(job);
+    this.twist = twistOf(job); this.needs = needs(job);
+    this.lost = { time: 0, hard: 0, fast: 0, bumps: 0, hit: 0, horn: 0 }; // where patience and load went
+    this.alert = null; // what the driver is doing wrong at this moment: a key of BLAME
+    this.p = p ? { ...p, name: job.name || p.name } : null;
+    this.c = c ? { ...c, who: (job.giver || CARGO[job.cargo].from[0])[0] } : null;
     this.par = parTime(dist, !this.p);
     this.t = 0;
     this.patience = 100; this.load = 100;
@@ -266,12 +292,17 @@ export class Trip {
     this.force = force; this.shaking = shake;
     this.calm = force < 2.6 && shake < 0.12 ? this.calm + dt : 0;
 
+    const { lost } = this, cost = (why, n) => { lost[why] += n * dt; return n; }, { needs: N } = this;
+    this.dawdle = N.pace === 'fast' && kmh < 26 && this.t > 5 ? (this.dawdle || 0) + dt : 0;
+    this.alert = this.dawdle > 2.5 ? 'time' : null;
     if (p) {
       let d = 100 / (this.par * p.time);
       if (p.thrill && kmh > 58) d *= 0.55; // flying along feels like getting there
-      if (force > p.sway) { d += (force - p.sway) * p.upset; if (force > p.sway + 1.2) this.say('sway'); }
-      if (p.fast && kmh > p.fast) { d += 3 + (kmh - p.fast) * 0.2; this.say('fast'); }
-      if (shake > 0.25 && p.upset) { d += shake * p.upset * 0.8; this.say('bump'); }
+      cost('time', d);
+      if (shake > 0.25 && p.upset) this.alert = 'bumps';
+      if (force > p.sway) { d += cost('hard', (force - p.sway) * p.upset); if (p.upset && force > p.sway + 0.35) this.alert = 'hard'; if (force > p.sway + 1.2) this.say('sway'); }
+      if (p.fast && kmh > p.fast) { d += cost('fast', 3 + (kmh - p.fast) * 0.2); this.alert = 'fast'; this.say('fast'); }
+      if (shake > 0.25 && p.upset) { d += cost('bumps', shake * p.upset * 0.8); this.say('bump'); }
       if (p.thrill && Math.abs(car.slip) > 0.3 && kmh > 30) { d -= p.thrill * 1.6; this.style += 6 * dt; this.say('slide'); }
       if (p.fast && this.calm > 5 && kmh > 12) { d -= 1.6; if (this.calm > 9 && this.calm < 9.1) this.say('calm'); }
       if (kmh < 9 && this.t > 8) this.idle = (this.idle || 0) + dt; else this.idle = 0;
@@ -280,8 +311,8 @@ export class Trip {
       if (this.patience <= 0) this.over = 'quit';
     }
     if (c) {
-      let d = shake * c.shake;
-      if (shake > 0.25) this.say('bump');
+      let d = cost('bumps', shake * c.shake);
+      if (shake > 0.25) { this.say('bump'); if (c.shake >= 3) this.alert ||= 'bumps'; }
       if (c.rim) {
         // The liquid swings like a pendulum: it lags behind the car and overshoots.
         const n = 4, h = dt / n, k = 20, f = 2.6;
@@ -292,10 +323,10 @@ export class Trip {
         // A fuller pot spills sooner.
         const over = Math.hypot(this.sx, this.sz) - c.rim * (1 + (100 - this.load) * 0.006);
         this.spilling = over > 0;
-        if (over > 0) { d += c.spill * over * (0.35 + this.load / 150); if (over > 0.03) this.say('sway'); }
-      } else if (force > c.sway) { d += (force - c.sway) * c.upset; if (force > c.sway + 0.8) this.say('sway'); }
-      if (c.wind && kmh > c.wind) { d += 2.5 + (kmh - c.wind) * 0.35; this.say('fast'); }
-      if (c.melt) d += c.melt;
+        if (over > 0) { d += cost('hard', c.spill * over * (0.35 + this.load / 150)); this.alert = 'hard'; if (over > 0.03) this.say('sway'); }
+      } else if (force > c.sway) { d += cost('hard', (force - c.sway) * c.upset); if (force > c.sway + 0.35) this.alert = 'hard'; if (force > c.sway + 0.8) this.say('sway'); }
+      if (c.wind && kmh > c.wind) { d += cost('fast', 2.5 + (kmh - c.wind) * 0.35); this.alert = 'fast'; this.say('fast'); }
+      if (c.melt) d += cost('time', c.melt);
       this.blowing = !!c.wind && kmh > c.wind;
       if (c.cool && this.calm > 0.6) { d -= c.cool; if (this.calm > 4 && this.calm < 4.05 && this.load < 80) this.say('calm'); }
       this.load = clamp(this.load - d * dt, 0, 100);
@@ -312,6 +343,7 @@ export class Trip {
     if (this.t - (this.knock ?? -9) < 1.2) return;
     this.knock = this.t;
     const k = clamp01(0.06 + power * 1.15);
+    this.lost.hit += Math.max(this.p?.hit || 0, this.c?.hit || 0) * k;
     if (this.p) this.patience = Math.max(0, this.patience - this.p.hit * k);
     if (this.c) this.load = Math.max(0, this.load - this.c.hit * k);
     this.calm = 0;
@@ -327,11 +359,11 @@ export class Trip {
   }
   /** One toot is manners, a tune is a nuisance. */
   horn() {
-    if (!this.over && this.c?.horn) { this.load = Math.max(0, this.load - this.c.horn); this.calm = 0; this.say('horn', true); }
+    if (!this.over && this.c?.horn) { this.load = Math.max(0, this.load - this.c.horn); this.lost.horn += this.c.horn; this.hooted = this.t; this.calm = 0; this.say('horn', true); }
     if (this.over || !this.p) return;
     this.horns++;
     if (this.p.horn < 0) { this.patience = Math.min(100, this.patience - (this.horns < 3 ? this.p.horn : 0)); this.say('horn'); return; }
-    if (this.p.horn && this.horns > 2) { this.patience = Math.max(0, this.patience - this.p.horn); this.say('horn'); } else if (!this.p.horn && this.horns > 2) this.say('horn');
+    if (this.p.horn && this.horns > 2) { this.patience = Math.max(0, this.patience - this.p.horn); this.lost.horn += this.p.horn; this.hooted = this.t; this.say('horn'); } else if (!this.p.horn && this.horns > 2) this.say('horn');
   }
 
   get score() { return this.p && this.c ? Math.min(this.patience, this.load) : this.p ? this.patience : this.load; }
@@ -340,6 +372,13 @@ export class Trip {
     const grade = (v, a, b) => (v >= a ? 3 : v >= b ? 2 : 1);
     // Patience runs down with time even on a perfect ride, so it is judged more kindly than the load.
     return Math.min(this.p ? (this.p.fast ? grade(this.patience, 72, 40) : grade(this.patience, 48, 22)) : 3, this.c ? grade(this.load, 80, 48) : 3);
+  }
+  /** Why it was not three stars, in words; empty if it was. */
+  get blame() {
+    // Some patience always goes on the way; only what went on top of that is the driver's doing.
+    const fair = 0.9 * (this.p ? 100 / this.p.time : this.c.melt ? this.c.melt * this.par : 0);
+    const [k, v] = Object.entries({ ...this.lost, time: this.lost.time - fair }).sort((a, b) => b[1] - a[1])[0];
+    return this.stars < 3 && v > 1 ? BLAME[k] : '';
   }
   /** Share of the quick-delivery bonus still to be had: cargo is not on a clock, but dawdling costs. */
   get prompt() { return clamp01(1 - (this.t - this.par * 1.1) / (this.par * 1.1)); }

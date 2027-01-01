@@ -279,3 +279,13 @@ input[type=range]::-moz-range-thumb { width: 18px; height: 32px; background: var
 .touch-on .bubble { position: fixed; right: var(--r); left: auto; top: calc(var(--t) + 52px); width: 206px; margin: 0; } .touch-on .bubble::before { display: none; } .touch-on .bubble span { font-size: 15px; }
 @media (max-height: 480px) { .results dl { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; align-content: start; } .touch-on .hire .prompt { padding: 6px 12px; right: auto; left: 50%; max-width: 250px; font-size: 14px; } .touch-on .hire .prompt b { font-size: 18px; } .hire .title h1 { font-size: 15vh; } .sign { min-height: 19vh; width: 36vw; } .sign + .sign { margin-top: 2vh; } }
 .hire .toasts { right: auto; left: var(--l); top: 21vh; justify-items: start; } .touch-on .hire .toasts { top: calc(var(--t) + 124px); left: 50%; transform: translateX(-50%); justify-items: center; }
+/* How a customer wants to be driven. */
+.need { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 2px -6px 6px; padding: 5px 10px 6px; color: var(--ink); background: var(--mint); }
+.need b { font: italic 900 22px/1 var(--sans); text-transform: uppercase; white-space: nowrap; } .need em { font: 700 14px/1.1 var(--sans); font-style: normal; text-align: right; }
+.need.fast { background: #ff922b; } .need.slow { background: #8ec5ff; } .need.bad { background: var(--red); color: #fff; }
+.rules { list-style: none; margin: 0 0 6px; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 5px; }
+.rules li { font: 600 13px/1.2 var(--text); padding: 2px 7px 3px; background: #fff4e026; color: var(--cream); } .rules li.bad { background: var(--red); color: #fff; }
+.touch-on .need { margin: 0 -4px 4px; padding: 3px 8px 4px; } .touch-on .need b { font-size: 18px; } .touch-on .need em { font-size: 13px; }
+.touch-on .rules { margin-bottom: 3px; gap: 3px 4px; } .touch-on .rules li { font-size: 12px; padding: 1px 6px 2px; }
+.results u small { display: block; font: 500 12px/1.2 var(--text); opacity: .85; }
+.touch-on .need ~ .w { display: none; }
