@@ -46,7 +46,7 @@ cell('auto', 330, 70, (g, w, h) => { fill(g, '#17191f', w, h); text(g, 'आई �
 cell('meter', 90, 60, (g, w, h) => { fill(g, '#2b2d30', w, h); fill2(g, '#0c0d0e', 8, 8, w - 16, h - 16); text(g, '25.00', w / 2, h / 2 + 2, 28, '#ff5a3c'); });
 cell('dairy', 520, 170, (g, w, h) => { fill(g, '#f8f9fa', w, h); fill2(g, '#1971c2', 0, h - 44, w, 44); text(g, 'शुद्ध दूध डेअरी', w / 2, 62, 70, '#1864ab', { font: DEVA, max: w - 30 }); text(g, 'FRESH EVERY MORNING', w / 2, h - 21, 28, '#ffffff', { max: w - 40 }); });
 cell('taxi', 256, 80, (g, w, h) => { fill(g, '#17191f', w, h); text(g, 'TAXI', w / 2, h / 2 + 4, 66, '#ffc83d', { italic: true }); });
-cell('taxiside', 300, 60, (g, w, h) => { fill(g, '#17191f', w, h); text(g, 'पुणे टॅक्सी', w / 2, h / 2 + 3, 42, '#ffc83d', { font: DEVA, max: w - 20 }); });
+cell('taxiside', 300, 60, (g, w, h) => { fill(g, '#f6f7f8', w, h); text(g, 'पुणे टॅक्सी', w / 2, h / 2 + 3, 42, '#1c3f94', { font: DEVA, max: w - 20 }); });
 cell('checks', 512, 40, (g, w, h) => { fill(g, '#ffc21a', w, h); g.fillStyle = '#17191f'; for (let i = 0; i < 32; i++) for (let k = 0; k < 2; k++) if ((i + k) % 2) g.fillRect(i * 16, k * 20, 16, 20); });
 cell('fataka1', 230, 130, (g, w, h) => { fill(g, '#c92a2a', w, h); for (let i = 0; i < 16; i++) { g.save(); g.translate(w / 2, h / 2); g.rotate(i * 0.3927); g.fillStyle = i % 2 ? '#ffd43b' : '#ff922b'; g.beginPath(); g.moveTo(0, 0); g.lineTo(-13, -110); g.lineTo(13, -110); g.fill(); g.restore(); } text(g, 'बॉम्ब', w / 2, h / 2 + 4, 58, '#ffffff', { font: DEVA, line: 10 }); });
 cell('fataka2', 230, 130, (g, w, h) => { fill(g, '#5f3dc4', w, h); flower(g, w / 2, h / 2, 60, '#ffd43b', '#ff8787', 14); text(g, 'ROCKET', w / 2, h / 2 + 2, 48, '#ffffff', { italic: true, line: 9 }); });

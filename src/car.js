@@ -35,6 +35,21 @@ export const SURFACE = {
   water: { grip: 0.62, speed: 0.24, loose: 0.2, dust: 0, rumble: 0.5, rough: 0.012 },
 };
 
+/**
+ * A driver's hands and feet: a tap is a small correction, holding on turns in or stops in earnest. Heavy vehicles take longer.
+ * off: how far the nose points away from the road, or null where there is none. With the wheel let go the car straightens up along it.
+ */
+export function hands(car, dt, off = null) {
+  const c = car.input, v = Math.abs(car.vf), k = car.spec.car.hands || 1, go = (car.did ||= { s: 0, b: 0, t: 0 });
+  // Thumbs and sticks already say how much; keys only say yes or no.
+  const fine = Math.abs(c.steer) < 0.99 ? 1.7 : 1, want = c.steer, a = Math.abs(go.s);
+  const turn = c.handbrake ? 6 : Math.abs(want) < a || want * go.s < 0 ? 5.5 * Math.sqrt(k) : (a < 0.45 ? lerp(4.6, 2.5, clamp01(v / 20)) : lerp(3.2, 1.15, clamp01(v / 18))) * k * fine;
+  c.steer = go.s = approach(go.s, want, turn * dt);
+  c.brake = go.b = approach(go.b, c.brake, (c.brake < go.b ? 8 : go.b < 0.35 ? 3.6 : 1.5) * k * fine * dt);
+  c.throttle = go.t = approach(go.t, c.throttle, (c.throttle < go.t ? 8 : 2.4) * k * dt);
+  if (off != null && Math.abs(want) < 0.02 && a < 0.05 && v > 4 && car.vf > 0 && !c.handbrake && Math.abs(off) < 0.16) c.steer += clamp(-off * 1.5, -0.1, 0.1) * clamp01((v - 4) / 5);
+}
+
 export class Car {
   constructor(spec) {
     this.setSpec(spec);
@@ -64,7 +79,7 @@ export class Car {
     this.h = this.ph = h;
     this.vx = Math.sin(h) * v; this.vz = Math.cos(h) * v; this.vy = 0;
     this.r = 0;
-    this.steer = 0;
+    this.steer = 0; this.did = null;
     this.slide = 0; this.slip = 0;
     this.vf = v; this.vl = 0; this.speed = v;
     this.gap = 0; this.airTime = 0;

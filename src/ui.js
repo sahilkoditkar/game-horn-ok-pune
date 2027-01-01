@@ -119,7 +119,7 @@ export class UI {
       cls: 'main hire',
       focus: '[data-a=people]',
       html: () => `<div class="title"><h1><span>Horn</span><span>OK</span><span>Pune</span></h1></div>
-        <nav>${[['people', 'People OK', 'Yellow taxi'], ['cargo', 'Cargo OK', 'Painted truck'], ['roam', 'Roam OK', 'Your own car']].map(([a, n, v], i) => `<button class="sign ${a}" data-a="${a}" style="--i:${i}">${LOTUS}<span><b>${n}</b><i>${v}<s>. ${best(a)}</s></i></span></button>`).join('')}</nav>
+        <nav>${[['people', 'People OK', 'White cab'], ['cargo', 'Cargo OK', 'Painted truck'], ['roam', 'Roam OK', 'Your own car']].map(([a, n, v], i) => `<button class="sign ${a}" data-a="${a}" style="--i:${i}">${LOTUS}<span><b>${n}</b><i>${v}<s>. ${best(a)}</s></i></span></button>`).join('')}</nav>
         <footer><button class="btn sm" data-a="settings">Settings</button><button class="btn sm" data-a="how">How to play</button>${this.app.canFull ? '<button class="btn sm" data-a="full">Full screen</button>' : ''}</footer>
         ${book.cash ? `<p class="cap"><b>${rupees(book.cash)}</b> earned</p>` : ''}`,
       on: {
@@ -140,7 +140,7 @@ export class UI {
     this.app.room.shiftWant = 0.2;
     this.push({
       cls: 'garage', focus: '[data-a=go]',
-      html: () => { const c = CAR[book.car], p = book.paint[c.id] || c.color; return `${this.head('Roam OK', 'Drive anywhere. Take a free taxi or truck when you feel like work.')}
+      html: () => { const c = CAR[book.car], p = book.paint[c.id] || c.color; return `${this.head('Roam OK', 'Drive anywhere you like. No jobs, no clock.')}
         <div class="cars">${ROAM.map((r) => `<button class="pick ${r.id === c.id ? 'on' : ''}" data-a="car" data-v="${r.id}">${r.name}</button>`).join('')}</div>
         <p class="blurb">${c.blurb}</p>
         <div class="paints">${c.paints.map((k, i) => `<button class="paint ${k === p ? 'on' : ''}" data-a="paint" data-v="${k}" style="--c:${k}" aria-label="Colour ${i + 1}"></button>`).join('')}</div>
@@ -156,7 +156,7 @@ export class UI {
   how() {
     const row = (k, v) => `<tr><td>${k.split(' ').map((x) => `<kbd>${x}</kbd>`).join('')}</td><td>${v}</td></tr>`;
     this.push({ cls: 'panel', html: () => `${this.head('How to play')}<div class="scroll body cols"><section><h3>The job</h3><p>Follow the arrows to a ring and stop inside it to pick up. Then drive to the red ring and stop again. Every shift has twenty jobs around the city, and four of them are yours: two in town, one out of town, and one that wants to come back from there. Autos and trucks do the others.</p><h3>People OK</h3><p>Everyone wants a different ride. The student is late, Aaji wants it gentle, Mr. Kulkarni is on a call, and Sagar is late for his own wedding. Keep their patience up for a tip.</p></section>
-      <section><h3>Cargo OK</h3><p>Hard braking, sharp corners, bumps and knocks all upset the load. Slow down before the corner, not in it. Be very kind to the firecrackers, and polite to the goats.</p><h3>Roam OK</h3><p>Pick a car and go where you like. Stop beside a free yellow taxi and you can start People OK from there; a free painted truck starts Cargo OK. Your own car waits where you left it, and is marked on the map.</p><h3>Horn</h3><p>Traffic moves aside when you use it. Some passengers mind the noise.</p></section>
+      <section><h3>Cargo OK</h3><p>Hard braking, sharp corners, bumps and knocks all upset the load. Slow down before the corner, not in it. Be very kind to the firecrackers, and polite to the goats.</p><h3>Roam OK</h3><p>Pick one of five cars and go where you like, in the city or out to the hills. There are no jobs and no clock. Pick a place on the map and the arrows take you there.</p><h3>Horn</h3><p>Nobody follows any rules, but they brake or swerve for you when they can, and move aside when you use it. Some passengers mind the noise.</p></section>
       <section><h3>Keyboard</h3><table>${row('W A S D', 'Drive (or the arrow keys)')}${row('H', 'Horn')}${row('Space', 'Handbrake')}${row('M', 'Map')}${row('C', 'Change camera')}${row('R', 'Back on the road')}${row('Esc', 'Pause')}</table><h3>Phone</h3><p>Steer on the left; brake and horn are on the right. Slide the speed lever on the far right: the car holds the speed you set, and slows down for the ring. A yellow mark on the lever shows the fastest this customer likes.</p></section></div>`, on: {} });
   }
 
@@ -196,14 +196,14 @@ export class UI {
       cls: 'panel',
       html: () => `${this.head('Settings')}<div class="scroll body cols">
         ${touch ? drawT.replace(/\$ON_(\w+)/g, (_, k) => (k === s.touch ? 'on' : '')) : ''}
-        <section><h3>Driving</h3>${touch ? tog('autoGas', 'Accelerate automatically') : ''}${touch && s.touch === 'tilt' ? `<div class="opt"><label>Tilt sensitivity</label><input type="range" min="0.5" max="2" step="0.1" value="${s.tiltSens}" data-i="tiltSens" aria-label="Tilt sensitivity"></div>` : ''}${tog('assist', 'Brake for corners automatically', s.assist ?? touch)}${tog('routeLine', 'Route arrows on the road')}
+        <section><h3>Driving</h3>${touch ? tog('autoGas', 'Accelerate automatically') : ''}${touch && s.touch === 'tilt' ? `<div class="opt"><label>Tilt sensitivity</label><input type="range" min="0.5" max="2" step="0.1" value="${s.tiltSens}" data-i="tiltSens" aria-label="Tilt sensitivity"></div>` : ''}${tog('mind', 'Brake for traffic automatically')}${tog('assist', 'Brake for corners automatically', s.assist ?? touch)}${tog('routeLine', 'Route arrows on the road')}
         <div class="opt"><label>Camera</label>${seg('camera', CAMERAS.map((c, i) => [i, c]))}</div><div class="opt"><label>Speed in</label>${seg('units', [['kmh', 'km/h'], ['mph', 'mph']])}</div></section>
         <section><h3>Picture</h3><div class="opt"><label>Quality</label>${seg('quality', [['auto', 'Auto'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High']])}</div><p class="dim">Auto picks a level for this device and lowers the resolution when things get busy. Scenery changes the next time the game is loaded.</p></section>
         <section><h3>Sound</h3>${vol('master', 'Overall')}${vol('sfx', 'Effects')}${vol('music', 'Music')}</section>
         <section><h3>Progress</h3>${ask ? `<p>This deletes your earnings and best shifts.</p><div class="row">${this.b('wipe', 'Delete progress', { cls: 'danger' })}${this.b('keep', 'Keep it')}</div>` : this.b('ask', 'Reset earnings', { cls: 'sm', off: !!this.app.mode })}</section></div>`,
       on: {
         touch: async (v) => { if (v === 'tilt' && !(await TouchControls.askTilt())) { audio.ui('no'); this.app.note('Tilt needs permission to use motion sensors.'); return; } put('touch')(v); },
-        autoGas: put('autoGas', bool), assist: put('assist', bool), routeLine: put('routeLine', bool), camera: put('camera', Number, () => this.app.syncCamera()), units: put('units'), quality: put('quality', undefined, () => this.app.setQuality()),
+        autoGas: put('autoGas', bool), mind: put('mind', bool), assist: put('assist', bool), routeLine: put('routeLine', bool), camera: put('camera', Number, () => this.app.syncCamera()), units: put('units'), quality: put('quality', undefined, () => this.app.setQuality()),
         master: (v) => { s.master = v; audio.volumes(); save.commitSettings(); }, sfx: (v) => { s.sfx = v; audio.volumes(); save.commitSettings(); }, music: (v) => { s.music = v; audio.volumes(); save.commitSettings(); }, tiltSens: (v) => { s.tiltSens = v; save.commitSettings(); },
         ask: () => { ask = true; this.refresh(); }, keep: () => { ask = false; this.refresh(); }, wipe: () => { book.reset(); ask = false; audio.ui('ok'); this.refresh(); },
       },

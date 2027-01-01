@@ -16,7 +16,7 @@ export const store = {
 
 const fresh = {
   quality: 'auto', master: 0.8, music: 0.45, sfx: 0.9, units: 'kmh', touch: 'slide', autoGas: true,
-  tiltSens: 1, camera: 0, routeLine: true, assist: null, // assist: null = on for touch, off otherwise
+  tiltSens: 1, camera: 0, routeLine: true, mind: true, assist: null, // assist: null = on for touch, off otherwise
 };
 let kept = null;
 try { kept = JSON.parse(store.get(SETTINGS_KEY)); } catch { /* damaged: start again */ }

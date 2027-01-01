@@ -1,7 +1,8 @@
-// Ambient traffic: ordinary drivers who follow the road graph and get out of shape when you hit them.
+// Traffic: ordinary drivers who follow the road graph, weave round each other and get out of shape when you hit them.
 import * as THREE from 'three';
 import { base, cityDist, LIMIT } from './worlddef.js';
 import { collideCars } from './crash.js';
+import { plan, guess, headway, overlap, reachOf } from './ahead.js';
 import { bakedCar } from './carmodel.js';
 import { LEVELS, NEAR, clayMat } from './clay.js';
 import { CAR } from './data.js';
@@ -10,6 +11,7 @@ import { rng, wrapAngle, clamp, damp, lerp } from './util.js';
 const COLORS = ['#c9ced1', '#f1efe8', '#3b4048', '#8c1c2b', '#2f5f8a', '#6d7f6a', '#b58a4a', '#1f2226'];
 
 const made = {};
+const FRESH = { next: null, spin: 0, r: 0, hurt: 0, yield: 0, back: 0, shift: 0, stop: 0, still: 0, aim: 0, room: Infinity, think: 0, gives: null, way: null };
 
 export class Traffic {
   /** @param kinds what drives about, with weights: see PUNE_TRAFFIC */
@@ -25,7 +27,7 @@ export class Traffic {
     this.cars = [];
     this.scene = scene;
     this.shapes = {}; // one of each kind, at each level of detail
-    this.p = {}; this.o = {};
+    this.p = {}; this.o = {}; this.me = {}; this.all = [];
     for (let i = 0; i < count; i++) this._add({ wait: i * 0.12 });
   }
   _add(more) {
@@ -34,7 +36,7 @@ export class Traffic {
     mesh.visible = false;
     mesh.rotation.order = 'YXZ';
     this.scene.add(mesh);
-    const c = { mesh, on: false, h: 0, x: 0, z: 0, y: 0, vx: 0, vz: 0, r: 0, spin: 0, wait: 0, ...more };
+    const c = { mesh, id: this.cars.length, on: false, h: 0, x: 0, z: 0, y: 0, vx: 0, vz: 0, r: 0, spin: 0, wait: 0, ...more };
     this.cars.push(c);
     return c;
   }
@@ -48,11 +50,14 @@ export class Traffic {
   }
   put(c, k, edge, s, dir) {
     this.dress(c, k);
-    Object.assign(c, { on: true, edge, s, dir, next: null, spin: 0, r: 0, hurt: 0, near: false, pick: this.R.range(0.92, 1.1), yield: 0, shift: 0, stop: 0, still: 0 });
+    Object.assign(c, { on: true, edge, s, dir, ...FRESH, pick: this.R.range(0.92, 1.1) });
+    for (let n = 0; n < 12 && !this._clear(c, 9); n++) c.s = clamp(s + (n % 2 ? -1 : 1) * (n + 2) * 6, edge.s0, edge.s1);
     const q = this._lane(c, 0);
     c.x = q.x; c.z = q.z; c.h = q.h; c.y = base(c.x, c.z); c.v = this._limit(c) * 0.8;
     c.vx = Math.sin(c.h) * c.v; c.vz = Math.cos(c.h) * c.v;
   }
+  /** Is the place in the lane where c now belongs free, with r metres to spare? */
+  _clear(c, r) { const q = this._lane(c, 0); return !this.cars.some((o) => o !== c && o.on && Math.hypot(o.x - q.x, o.z - q.z) < r + o.halfL); }
   /** How fast a hired car may go to stop at its goal, on the right side of the road. */
   _duty(c) {
     const d = c.duty, g = d.goal;
@@ -76,7 +81,6 @@ export class Traffic {
   _dress(c) {
     const R = this.R, k = this._weighted();
     c.kind = k;
-    c.yield = 0; c.shift = 0; c.stop = 0; c.still = 0;
     c.halfL = k.len / 2; c.halfW = k.wid / 2; c.mass = k.mass;
     c.inertia = (k.mass * (k.len ** 2 + k.wid ** 2)) / 12;
 const color = k.box ? '' : R.pick(COLORS), id = (k.box || k.id) + color;
@@ -97,9 +101,9 @@ const color = k.box ? '' : R.pick(COLORS), id = (k.box || k.id) + color;
       const [e, s] = R.pick(this.close), p = e.road.path.at(s, this.p), d = Math.hypot(p.x - player.x, p.z - player.z);
       if (d > this.reach || d < (first ? 45 : this.reach * 0.5)) continue;
       const dir = R() < 0.5 ? 1 : -1;
-      if (this.cars.some((o) => o.on && Math.hypot(o.x - p.x, o.z - p.z) < 14)) continue;
+      if (this.cars.some((o) => o.on && Math.hypot(o.x - p.x, o.z - p.z) < 24)) continue;
       this._dress(c);
-      Object.assign(c, { on: true, edge: e, s, dir, spin: 0, r: 0, hurt: 0, near: false, pick: R.range(0.86, 1.08) });
+      Object.assign(c, { on: true, edge: e, s, dir, ...FRESH, pick: R.range(0.86, 1.08) });
       const q = this._lane(c, 0);
       c.x = q.x; c.z = q.z; c.h = q.h; c.y = base(c.x, c.z);
       c.v = this._limit(c) * 0.9;
@@ -144,7 +148,9 @@ const color = k.box ? '' : R.pick(COLORS), id = (k.box || k.id) + color;
     const hits = [];
     if (first || (this.look -= dt) < 0) { this.look = 0.8; this._survey(player); }
     let live = 0;
-    for (const c of this.cars) if (c.on && !c.hired) live++;
+    guess(this.me, player);
+    const all = this.all; all.length = 0; all.push(this.me);
+    for (const c of this.cars) if (c.on) { if (!c.hired) live++; if (c.way) all.push(c); }
     for (const c of this.cars) {
       if (!c.on) { if (c.hired) continue; c.wait -= dt; if ((first || c.wait <= 0) && live < this.most) { c.wait = 0.5; this._spawn(c, player, first); if (c.on) live++; } continue; }
       const dp = Math.hypot(c.x - player.x, c.z - player.z);
@@ -155,7 +161,7 @@ const color = k.box ? '' : R.pick(COLORS), id = (k.box || k.id) + color;
       const seen = (c.x - player.x) * Math.sin(player.h) + (c.z - player.z) * Math.cos(player.h) > -3 && dp < 40;
       if (c.duty?.at) c.still = 0;
       // Somebody with a customer gets past the trouble instead.
-      if (c.hired && c.still > (dp < 90 ? 10 : 6)) { c.s = clamp(c.s + c.dir * 14, c.edge.s0, c.edge.s1); const q = this._lane(c, 0); c.x = q.x; c.z = q.z; c.h = q.h; c.still = 0; c.v = 3; }
+      if (c.hired && c.still > (dp < 90 ? 10 : 6)) this._hop(c);
       if (!c.hired && c.still > (seen ? 9 : 6)) { c.on = false; c.still = 0; c.mesh.visible = false; continue; }
       if (c.hurt > 0 && (c.spin > 0.02 || c.hurt < 1.6)) {
         // Knocked loose: slides to rest under friction.
@@ -172,47 +178,36 @@ const color = k.box ? '' : R.pick(COLORS), id = (k.box || k.id) + color;
         let want = this._limit(c);
         if (c.duty) want = Math.min(want, this._duty(c)); else c.kerb = false;
         // Hooted at: hurry up and squeeze over.
-        c.yield = Math.max(0, (c.yield || 0) - dt);
-        // Stuck for a while, or hooted at: stop queueing politely and edge round whatever is in the way.
-        const jam = (c.yield > 0 || c.stop > 2.5), px = player.x - c.x, pz = player.z - c.z, fh = Math.sin(c.h), ch = Math.cos(c.h), pf = px * fh + pz * ch, pl = px * ch - pz * fh;
-        c.stop = c.v < 0.6 ? Math.min(5, (c.stop || 0) + dt) : Math.max(0, (c.stop || 0) - dt * 0.6);
-        // Somebody standing in the road is overtaken in good time, not queued behind.
-        const parked = player.speed < 1.5 && pf > -5 && pf < 24 && Math.abs(pl) < 4.5 && !(c.kerb && (c.duty.goal.s - c.s) * c.dir < pf);
-        const ahead = (parked || jam) && pf > (parked ? -5 : -3) && pf < (parked ? 24 : 16) && Math.abs(pl) < 4.5;
-        c.shift = damp(c.shift || 0, ahead ? (pl > 0 ? -3.2 : 2.4) : c.yield || c.kerb ? 2.4 : 0, 2.5, dt);
+        c.yield = Math.max(0, c.yield - dt);
+        c.stop = c.v < 0.6 ? Math.min(6, c.stop + dt) : Math.max(0, c.stop - dt * 0.6);
         if (c.yield && !c.kerb) want *= 1.35;
         for (const a of [12, 28, 45]) { const k = Math.abs(pr.K[pr.wrapI(Math.round((c.s + c.dir * a) / pr.ds))] || 0); if (k > 0.002) want = Math.min(want, Math.sqrt(3.6 / k) + a * 0.12); }
         const left = c.dir > 0 ? c.edge.s1 - c.s : c.s - c.edge.s0;
         if (left < 45 && c.next && c.next.edge.road !== c.edge.road) want = Math.min(want, 6.5 + left * 0.3);
-        const fx = Math.sin(c.h), fz = Math.cos(c.h);
-        // The player may be sideways across the road, turning round: how wide and how long are they from here?
-        const as = Math.abs(Math.sin(player.h - c.h)), ac = Math.abs(Math.cos(player.h - c.h)), wide = player.halfL * as + player.halfW * ac, long = player.halfL * ac + player.halfW * as;
-        const block = (o, len, vf, side = 1.9, tight = false) => { const dx = o.x - c.x, dz = o.z - c.z, f = dx * fx + dz * fz, l = Math.abs(dx * fz - dz * fx); if (f > 0 && f < 34 && l < (tight ? c.halfW + player.halfW + 0.25 : side)) want = Math.min(want, Math.max(0, vf + (f - len - c.halfL - 4) * 0.55)); };
-        block(player, long, Math.max(0, player.vx * fx + player.vz * fz), Math.max(1.9, c.halfW + wide + 0.2), jam || (parked && ac > 0.9));
-        if (jam && !c.duty?.at && pf - player.halfL - c.halfL > 0.8) want = Math.max(want, 2);
-        if (!jam) for (const o of this.cars) if (o !== c && o.on && Math.abs(o.x - c.x) < 36 && Math.abs(o.z - c.z) < 36 && Math.cos(o.h - c.h) > 0) block(o, o.halfL, Math.max(0, o.vx * fx + o.vz * fz));
-        c.v += clamp(want - c.v, -9 * dt, 3.2 * dt);
-        c.s += c.dir * c.v * dt;
-        if (c.s > c.edge.s1 || c.s < c.edge.s0) {
-          const n = c.next || this._turn(c), over = c.s > c.edge.s1 ? c.s - c.edge.s1 : c.edge.s0 - c.s;
-          c.edge = n.edge; c.dir = n.dir; c.next = null;
-          c.s = n.dir > 0 ? n.edge.s0 + over : n.edge.s1 - over;
-        }
-        const q = this._lane(c, 7), want2 = Math.atan2(q.x - c.x, q.z - c.z), gap = Math.hypot(q.x - c.x, q.z - c.z);
-        c.h = wrapAngle(c.h + clamp(wrapAngle(want2 - c.h), -1.8 * dt, 1.8 * dt) * (c.v > 0.3 ? 1 : 0));
-        // Pull towards the lane point so nobody drifts off their line.
-        const v = c.v * clamp(gap / 7, 0.4, 1.5);
-        c.vx = Math.sin(c.h) * v; c.vz = Math.cos(c.h) * v;
-        c.x += c.vx * dt; c.z += c.vz * dt;
-        if (gap > 26) { c.x = lerp(c.x, q.x, dt * 1.5); c.z = lerp(c.z, q.z, dt * 1.5); }
+        // Ten times a second: what are the others up to, and which way round them?
+        if ((c.think -= dt) <= 0) { c.think = 0.09 + (c.id % 3) * 0.01; plan(this, c, all, want); }
+        c.shift = damp(c.shift, c.aim, 3, dt);
+        want = Math.min(want, c.room);
+        c.v += clamp(want - c.v, -(c.mass > 5000 ? 8 : 9.5) * dt, 3.2 * dt);
+        const was = [c.x, c.z, c.h, c.s];
+        if (c.back > 0) { c.back -= dt; this._reverse(c, all, dt); } else this._onward(c, all, was, dt);
       }
       if (dp < 14 && player.y - c.y < 1.6) {
-        const vx = player.vx, vz = player.vz, hit = collideCars(player, c);
+        const vx = player.vx, vz = player.vz, cx = c.vx, cz = c.vz, soft = player.spin, turn = player.r, hit = collideCars(player, c);
         if (hit) {
-          c.r = clamp(c.r, -1.7, 1.7); player.r = clamp(player.r, -1.8, 1.8);
-          c.hurt = 0.01; c.near = true;
-          c.spin = Math.max(c.spin, 0.25);
-          if (hit.power > 0.02) hits.push({ ...hit, dv: Math.hypot(player.vx - vx, player.vz - vz) });
+          c.near = true;
+          const dv = Math.hypot(player.vx - vx, player.vz - vz);
+          if ((hit.dv || 0) < 2.6) {
+            // A touch of bumpers or mirrors: everybody drives on.
+            c.r = 0; c.spin = 0; player.spin = soft; player.r = clamp(player.r, turn - 0.25, turn + 0.25);
+            c.v = Math.max(0, c.vx * Math.sin(c.h) + c.vz * Math.cos(c.h)); c.think = 0;
+          } else {
+            c.r = clamp(c.r, -1.7, 1.7); player.r = clamp(player.r, -1.8, 1.8);
+            c.hurt = 0.01; c.spin = Math.max(c.spin, 0.25);
+          }
+          // Whose fault was it? Whoever drove towards the other one faster.
+          const dx = hit.x - player.x, dz = hit.z - player.z, n = Math.hypot(dx, dz) || 1;
+          if (hit.dv > 0.8) hits.push({ ...hit, dv, theirs: -(cx * dx + cz * dz) / n > (vx * dx + vz * dz) / n + 1 });
         }
       }
       const y = base(c.x, c.z), e = 1.5, s = Math.sin(c.h), k = Math.cos(c.h);
@@ -226,12 +221,70 @@ const color = k.box ? '' : R.pick(COLORS), id = (k.box || k.id) + color;
     return hits;
   }
 
+  /** Forward, towards the line it chose. */
+  _onward(c, all, was, dt) {
+    c.s += c.dir * c.v * dt;
+    if (c.s > c.edge.s1 || c.s < c.edge.s0) {
+      const n = c.next || this._turn(c), over = c.s > c.edge.s1 ? c.s - c.edge.s1 : c.edge.s0 - c.s;
+      c.edge = n.edge; c.dir = n.dir; c.next = null;
+      c.s = n.dir > 0 ? n.edge.s0 + over : n.edge.s1 - over;
+    }
+    const aim = reachOf(c.v), q = this._lane(c, aim), want2 = Math.atan2(q.x - c.x, q.z - c.z), gap = Math.hypot(q.x - c.x, q.z - c.z);
+    c.h = wrapAngle(c.h + clamp(wrapAngle(want2 - c.h), -1.8 * dt, 1.8 * dt) * (c.v > 0.3 ? 1 : 0));
+    // Pull towards the lane point so nobody drifts off their line.
+    const v = c.v * clamp(gap / aim, 0.4, 1.5);
+    c.vx = Math.sin(c.h) * v; c.vz = Math.cos(c.h) * v;
+    c.x += c.vx * dt; c.z += c.vz * dt;
+    this._bumper(c, all, was);
+    if (gap > 26) { c.x = lerp(c.x, q.x, dt * 1.5); c.z = lerp(c.z, q.z, dt * 1.5); }
+  }
+  /** A few metres back, if nobody is there. */
+  _reverse(c, all, dt) {
+    const x = c.x, z = c.z, d = Math.min(2, c.back * 3) * dt, s = Math.sin(c.h), k = Math.cos(c.h);
+    c.v = 0; c.vx = -s * 2; c.vz = -k * 2;
+    c.x -= s * d; c.z -= k * d;
+    if (all.some((o) => o !== c && (o.x - x) * s + (o.z - z) * k < 0 && overlap(c, o))) { c.x = x; c.z = z; c.vx = c.vz = 0; c.back = 0; return; }
+    c.s = clamp(c.s - c.dir * d, c.edge.s0, c.edge.s1); c.still = Math.max(0, c.still - dt);
+  }
+  /** The last word: nobody drives into anybody, whatever they had planned. */
+  _bumper(c, all, [x, z, h, s]) {
+    for (const o of all) {
+      if (o === c || Math.abs(o.x - c.x) > 16 || Math.abs(o.z - c.z) > 16) continue;
+      const deep = overlap(c, o);
+      if (!deep) continue;
+      const nx = c.x, nz = c.z, nh = c.h;
+      c.x = x; c.z = z; c.h = h;
+      // Coming apart is fine, and so is being driven into from behind.
+      if (overlap(c, o) > deep || (o.x - x) * Math.sin(h) + (o.z - z) * Math.cos(h) < -c.halfL * 0.3 && o.v > c.v) { c.x = nx; c.z = nz; c.h = nh; continue; }
+      if (c.s !== s && Math.abs(c.s - s) < 3) c.s = s;
+      c.v = Math.min(c.v, 0.4); c.vx = c.vz = 0; c.think = 0;
+      // Hooked on to each other: ease apart.
+      if (!o.me && overlap(c, o)) { const dx = c.x - o.x, dz = c.z - o.z, n = 0.02 / (Math.hypot(dx, dz) || 1); c.x += dx * n; c.z += dz * n; }
+      return;
+    }
+  }
+  /** Stuck with work to do: carry on a little further along, where there is room. */
+  _hop(c) {
+    for (let d = 12; d < 64; d += 6) {
+      c.shift = c.aim = 0;
+      const q = this._lane(c, d), past = c.dir > 0 ? c.s + d - c.edge.s1 : c.edge.s0 - (c.s - d);
+      if (this.cars.some((o) => o !== c && o.on && Math.hypot(o.x - q.x, o.z - q.z) < 6 + o.halfL)) continue;
+      if (past > 0) { const n = c.next; c.edge = n.edge; c.dir = n.dir; c.next = null; c.s = n.dir > 0 ? Math.min(n.edge.s1, n.edge.s0 + past) : Math.max(n.edge.s0, n.edge.s1 - past); } else c.s += c.dir * d;
+      Object.assign(c, { x: q.x, z: q.z, h: q.h, still: 0, stop: 0, v: 3, think: 0 });
+      return;
+    }
+    c.still -= 2;
+  }
+
   _weighted() {
     const f = this.out ? 'out' : 'w';
     let r = this.R() * this.kinds.reduce((a, k) => a + k[f], 0);
     for (const k of this.kinds) { r -= k[f]; if (r <= 0 && k[f]) return k; }
     return this.kinds[0];
   }
+
+  /** How fast the player may go without driving into somebody, braking at b m/s². */
+  ahead(player, b) { guess(this.me, player); const v = headway(this.me, player, this.all, b); guess(this.me, player); return v; }
 
   /** A horn: whoever is ahead of the player moves aside. Returns how many heard it. */
   hoot(player, reach = 34) {

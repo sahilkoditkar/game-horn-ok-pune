@@ -16,7 +16,15 @@ import { clamp, lerp, smoothstep } from './util.js';
  * head/tail/grille  quads seen from the front or rear: [x0,y0, x1,y1, x2,y2, x3,y3], mirrored left/right
  */
 const SHAPES = {
+  // The white cab: a modern compact saloon with a tall roof and a short boot.
   taxi: {
+    st: [[-0.5, 0.82, 0.4, 0.84], [-0.488, 0.9, 0.27, 0.985], [-0.43, 0.94, 0.2, 1.01], [-0.2, 0.965, 0.175, 0.97], [0.08, 0.965, 0.175, 0.94], [0.27, 0.965, 0.175, 0.9], [0.4, 0.94, 0.18, 0.83], [0.475, 0.87, 0.2, 0.71], [0.5, 0.76, 0.26, 0.56]],
+    fen: [0.03, 0.025], flare: [0.035, 0.035], waist: 0.02, bow: [0.2, 0.1], crown: 0.035, crease: 1.1, low: 0.03,
+    cab: [-0.43, -0.27, 0.03, 0.265, 1.5, 0.87, 0.68], sideGlass: [-0.335, 0.19],
+    head: [[0.42, 0.63, 0.82, 0.69, 0.82, 0.83, 0.45, 0.72]], drl: [[0.44, 0.615, 0.81, 0.675, 0.81, 0.69, 0.44, 0.63]],
+    grille: [[0, 0.5, 0.36, 0.5, 0.42, 0.69, 0, 0.69], [0, 0.25, 0.56, 0.25, 0.6, 0.38, 0, 0.4]], tail: [[0.42, 0.72, 0.77, 0.71, 0.77, 0.92, 0.48, 0.9]], exhaust: 'one',
+  },
+  sedan: {
     st: [[-0.5, 0.78, 0.42, 0.8], [-0.488, 0.88, 0.32, 0.89], [-0.4, 0.94, 0.25, 0.94], [-0.2, 0.96, 0.21, 0.95], [0.06, 0.95, 0.2, 0.94], [0.26, 0.95, 0.21, 0.92], [0.4, 0.92, 0.23, 0.89], [0.478, 0.85, 0.28, 0.82], [0.5, 0.74, 0.35, 0.68]],
     fen: [0.05, 0.03], flare: [0.03, 0.03], waist: 0.02, bow: [0.14, 0.1], crown: 0.045, crease: 1.0,
     cab: [-0.37, -0.25, 0.04, 0.2, 1.49, 0.86, 0.68], sideGlass: [-0.29, 0.13], chrome: true, round: true, sill: 'dark', wheel: 'muscle',
@@ -51,7 +59,6 @@ const SHAPES = {
     grille: [[0, 0.24, 0.5, 0.26, 0.6, 0.46, 0, 0.52]], tail: [[0.38, 0.77, 0.78, 0.74, 0.8, 0.81, 0.4, 0.82]], exhaust: 'quad',
   },
 };
-SHAPES.sedan = SHAPES.taxi; // the same body without the roof lamp and lettering, for traffic
 
 // --- helpers -----------------------------------------------------------------------------------
 
@@ -390,7 +397,7 @@ function buildBody(car, q, all = null, coat = '#ffffff') {
   for (const [x, rad] of ex) for (const s of S.exhaust === 'one' ? [1] : [-1, 1]) { const z = endZ(x, Math.max(exY, yRear + 0.04), -1); c.as('chrome').tube([[s * x, exY, z + 0.2, rad], [s * x, exY, z - 0.05, rad]], '#c2c8cc', { seg: 18, sub: 1, cap: 0.05 }).as('plastic').ball(s * x, exY, z - 0.05, rad * 0.82, rad * 0.82, 0.004, DARK, { seg: 14 }); }
   if (S.spoiler === 'duck') body.as('paint').tube(Array.from({ length: 13 }, (_, i) => { const x = (i / 6 - 1) * tw * 0.86, z = -0.476 * L; return [x, topY(x, z) + 0.022, z + bow(z, Math.abs(x) / tw) + 0.02, 0.075, 0.03]; }), coat, { seg: 16, sub: 2 });
   if (S.spoiler === 'roof') body.as('paint').box(0, S.cab[4] - 0.03, S.cab[1] * L - 0.06, S.cab[6] * W * 1.84, 0.035, 0.24, coat, { r: 0.018 });
-  if (car.id === 'taxi') dressTaxi(c, car, (y, z) => sideX(y, z));
+  if (car.id === 'taxi') dressTaxi(c, car, (y, z) => sideX(y, z), endZ);
   const wheel = (k, w, side, spin, x = 0, z = 0) => k.tyre(x, spin ? r : 0, z, r, w, { style: S.chrome ? 'cap' : car.alloy ? 'spoke' : 'steel', rim: S.chrome ? '#e8dfc8' : '#c3cad0', side, spin });
   return { body, extra: c, lights, tails, wz, r, outer: [outer, outerR], decals: [], wheel: (w, side) => wheel(new Clay(q), w, side, false), roll: (w, side, x, z) => wheel(c, w, side, true, x, z) };
 }

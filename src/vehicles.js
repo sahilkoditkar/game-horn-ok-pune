@@ -142,26 +142,20 @@ export function cabin(c, car, S, belt, who = 'plain') {
     c.as('plastic').box(0.25, y + 0.045, D - 0.17, 0.17, 0.11, 0.08, DARK, { r: 0.015 }); c.art('meter', 0.25, y + 0.1, D - 0.213, 0.14, 0.085, Math.PI);
   }
 }
-/** Extra pieces for the taxi: roof lamp, carrier with luggage, stickers and stripes. side(y, z) is half the width there. */
-export function dressTaxi(c, car, side) {
-  const top = 1.5, Y = top + 0.07, B = -car.len / 2, F = car.len / 2;
-  c.as('plastic').box(0, top - 0.02, 0.02, 0.5, 0.14, 0.1, DARK, { r: 0.015 }).box(0, Y + 0.02, 0.02, 0.8, 0.045, 0.2, DARK, { r: 0.015 }).as('lamp').box(0, Y + 0.06, 0.02, 0.74, 0.18, 0.17, '#fff3c9', { r: 0.05 });
-  c.art('taxi', 0, Y + 0.15, 0.107, 0.62, 0.16, 0).art('taxi', 0, Y + 0.15, -0.067, 0.62, 0.16, Math.PI);
-  // The carrier: rails, slats, a rolled mattress and a trunk tied down with rope.
-  c.as('chrome'); const rail = (p) => c.tube(p.map((q) => [...q, 0.0125]), '#dfe4e7', { seg: 9, sub: 3 });
-  for (const s of [-1, 1]) { rail([[s * 0.52, top + 0.09, -0.36], [s * 0.53, top + 0.09, -0.7], [s * 0.52, top + 0.09, -1.02]]); for (const z of [-0.4, -0.7, -0.98]) rail([[s * 0.5, top - 0.02, z], [s * 0.525, top + 0.09, z]]); }
-  rail([[-0.52, top + 0.09, -0.36], [0.52, top + 0.09, -0.36]]); rail([[-0.52, top + 0.09, -1.02], [0.52, top + 0.09, -1.02]]);
-  c.as('old'); for (let k = 0; k < 5; k++) c.box(0, top + 0.02, -0.44 - k * 0.13, 1.0, 0.016, 0.06, '#a9764a', { r: 0.005 });
-  c.as('metal').box(-0.2, top + 0.035, -0.72, 0.52, 0.15, 0.36, '#3f7f86', { r: 0.025 }); if (c.mid) { c.as('gold').box(-0.2, top + 0.1, -0.905, 0.07, 0.06, 0.012, GOLD, { r: 0.004 }); for (const x of [-0.46, 0.06]) c.box(x + (x > 0 ? -0.02 : 0.02), top + 0.035, -0.72, 0.03, 0.155, 0.37, '#2a5a60', { r: 0.008 }); }
-  c.as('cloth').tube([[0.29, top + 0.11, -0.52, 0.078], [0.29, top + 0.11, -0.92, 0.078]], (u, v) => (Math.sin(v * 38) > 0.3 ? '#d6336c' : '#fff4e0'), { seg: 24, sub: 1, cap: 0.3 }).tube([[-0.5, top + 0.08, -0.72, 0.008], [-0.44, top + 0.2, -0.72, 0.008], [0.04, top + 0.2, -0.72, 0.008], [0.29, top + 0.2, -0.72, 0.008], [0.4, top + 0.12, -0.72, 0.008], [0.5, top + 0.08, -0.72, 0.008]], '#e9d3a0', { seg: 6, sub: 5 });
-  charm(c, 0.34, 0.3, F + 0.055);
-  // Checks along the doors, the name, and stickers.
-  for (const s of [-1, 1]) {
-    const n = 14, a = -0.68, b = 0.72, P = (z, h) => [s * (side(h, z) + 0.007), h, z];
-    c.as('paint'); if (c.mid) for (let i = 0; i < n; i++) { const p = a + ((b - a) * i) / n, q = a + ((b - a) * (i + 1)) / n, y = 0.545 + (i % 2) * 0.05, w = [P(p, y), P(q, y), P(q, y + 0.05), P(p, y + 0.05)]; c.plate(...(s < 0 ? w : [w[1], w[0], w[3], w[2]]), DARK); }
-    c.art('taxiside', s * (side(0.44, 0.02) + 0.016), 0.44, 0.02, 0.56, 0.122, s * 1.5708);
-  }
-  c.art('mh12', 0, 0.45, F + 0.052, 0.46, 0.112, 0).art('mh12', 0, 0.56, B - 0.022, 0.46, 0.112, Math.PI);
+/** Extra pieces for the cab: yellow number plates, radium strips, a lamp on the roof and what hangs about it. side(y, z) is half the width there, end(x, y, dir) where nose and tail are. */
+export function dressTaxi(c, car, side, end) {
+  const top = 1.5, RED = '#e0161f', YELLOW = '#ffd21f';
+  c.as('plastic').box(0, top + 0.005, 0.02, 0.44, 0.03, 0.15, DARK, { r: 0.012 }).as('lamp').box(0, top + 0.03, 0.02, 0.4, 0.13, 0.12, '#fff3c9', { r: 0.04 });
+  c.art('taxi', 0, top + 0.095, 0.083, 0.34, 0.1, 0).art('taxi', 0, top + 0.095, -0.043, 0.34, 0.1, Math.PI);
+  // Radium: red and yellow reflecting tape along the doors, over the boot lid and under the grille.
+  const tape = (n, P, w) => { for (let i = 0; i < n; i++) { const q = [P(i / n, 0), P((i + 1) / n, 0), P((i + 1) / n, w), P(i / n, w)]; c.plate(...q, i % 2 ? YELLOW : RED); } };
+  c.as('paint');
+  const n = c.mid ? 16 : 8;
+  for (const s of [-1, 1]) tape(n, (u, h) => { const z = s < 0 ? -0.8 + u * 1.66 : 0.86 - u * 1.66, y = 0.53 + h; return [s * (side(y, z) + 0.008), y, z]; }, 0.09);
+  tape(c.mid ? 8 : 4, (u, h) => { const x = 0.58 - u * 1.16, y = 0.395 + h; return [x, y, end(x, y, -1) - 0.01]; }, 0.05);
+  for (const s of [-1, 1]) c.art('taxiside', s * (side(0.7, 0.42) + 0.012), 0.69, 0.42, 0.42, 0.084, s * 1.5708);
+  c.art('mh12', 0, 0.42, end(0, 0.42, 1) + 0.024, 0.46, 0.112, 0).art('mh12', 0, 0.63, end(0, 0.63, -1) - 0.022, 0.46, 0.112, Math.PI);
+  charm(c, 0.36, 0.3, end(0.36, 0.3, 1) + 0.03);
 }
 
 /** The truck's bed, for whatever it carries: height, middle, length and width. */

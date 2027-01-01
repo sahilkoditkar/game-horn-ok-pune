@@ -8,9 +8,9 @@ import { Others } from './others.js';
 import { PlayerView } from './player.js';
 import { Particles, Skids, Debris } from './fx.js';
 import { speedOf, speedUnit, Hud } from './hud.js';
-import { Car, STEP } from './car.js';
+import { Car, STEP, hands } from './car.js';
 import { CAR, carSpec, REGIONS } from './data.js';
-import { Stands } from './roam.js';
+import { Stands, SWAP } from './roam.js';
 import { CityLife } from './citylife.js';
 import { personMesh, cargoMesh } from './figures.js';
 import { setDetail } from './clay.js';
@@ -21,7 +21,7 @@ import { STOPS, STOP, TOWNS, BOARD, MINE, newShift, others, Trip, fareFor, twist
 import { beamTexture } from './textures.js';
 import { audio } from './audio.js';
 import { save, store } from './save.js';
-import { approach, clamp, clamp01, wrapAngle } from './util.js';
+import { clamp, clamp01, wrapAngle } from './util.js';
 
 const KEY = 'hornokpune.v1';
 export const rupees = (n) => `₹${Math.round(n).toLocaleString('en-IN')}`;
@@ -423,7 +423,7 @@ export class HireMode {
     if (roam) for (const f of free) ids.add(f.stop.id);
     return [...free, ...[...STOPS, ...TOWNS].filter((s) => !ids.has(s.id)).map((s) => ({ ...s, sub: s.town ? 'Out of town' : 'Stop', color: MARK.stop, label: true, plain: true })), ...live.map((p) => ({ ...p, stop: p.stop, label: true, live: p }))];
   }
-  get mapStats() { return this.job === 'roam' ? 'Stop beside a <b>free taxi</b> or a <b>free truck</b> to start work with it' : `<b>${rupees(book.cash)}</b> earned in all <b>${this.done.length}</b>/${MINE} trips this shift <b>${this.others.done}</b>/${this.others.count} done by other drivers`; }
+  get mapStats() { return this.job === 'roam' ? (SWAP ? 'Stop beside a <b>free taxi</b> or a <b>free truck</b> to start work with it' : 'Pick any place and the arrows take you there') : `<b>${rupees(book.cash)}</b> earned in all <b>${this.done.length}</b>/${MINE} trips this shift <b>${this.others.done}</b>/${this.others.count} done by other drivers`; }
   /** A plain stop on the map works like a pin: once there, the arrows go back to the job. */
   setRoute(target) {
     this.guide = null;
@@ -479,11 +479,11 @@ export class HireMode {
     this.t += dt;
     const nr = car.road, path = nr?.road && nr.edge < 3 ? nr.road.path : null, along = nr?.road ? (Math.cos(wrapAngle(car.h - nr.road.path.at(nr.s, (this.o ||= {})).h)) >= 0 ? 1 : -1) : 1;
     view.control(path, nr?.s, along);
-    this._soften(dt);
+    hands(car, dt, path && nr.edge < 0.5 ? wrapAngle(path.at(nr.s, this.o).h + (along < 0 ? Math.PI : 0) - car.h) : null);
     const i = car.input, limit = this.trip?.limit || 0;
     if (this.app.touch.active) this.app.touch.mark(limit);
     if (this.parked && this.app.touch.active && save.settings.autoGas && !this.app.input.keys.size) { i.throttle = 0; i.brake = car.vf > 0.6 ? 0.55 : 0; }
-    this._pullUp(i);
+    this._pullUp(i); this._mind(i, dt);
     if (this.phase === 'boom') { i.throttle = i.steer = 0; i.brake = car.vf > 0.5 ? 0.8 : 0; }
     this.acc += Math.min(dt, 0.1);
     while (this.acc >= STEP) { this.acc -= STEP; car.step(STEP, world); this.trip?.update(STEP, car); }
@@ -496,8 +496,8 @@ export class HireMode {
       const p = clamp01(h.power);
       audio.crash(p); view.rig.kick(p); this.app.input.rumble(p, 160);
       fx.particles.sparks(h.x, car.y, h.z, Math.round(4 + p * 12), car.vx, car.vz);
-      // Somebody nudging a parked car is not the driver's fault.
-      if (car.speed > 2 || p > 0.3) this.trip?.hit(p);
+      // Somebody else driving into the car is not the driver's fault.
+      if (!h.theirs && (car.speed > 2 || p > 0.3)) this.trip?.hit(p);
       this.combo = 0;
     }
     for (const h of car.hits || []) { if (h.type === 'wall') this.trip?.hit(h.power); else if (h.type === 'land') this.trip?.hit(h.power * 0.5); }
@@ -528,7 +528,7 @@ export class HireMode {
     if (hud.frame % 2 === 0) hud.worldMap(car, view.pose.h, this.guide, this.traffic.cars, this.marks ||= this.places);
     if (hud.frame % 20 === 0) this.marks = null;
     if (this.tip && (this.tipT -= dt) < 0) this.tip = null;
-    if (this.hint > 0 && (this.hint -= dt) <= 0) hud.toast(this.job === 'roam' ? 'Want to work? Stop beside a <b>free taxi</b> or a <b>free truck</b>' : 'Slide the <b>speed lever</b>: the car holds the speed you set');
+    if (this.hint > 0 && (this.hint -= dt) <= 0) hud.toast(this.job === 'roam' ? (SWAP ? 'Want to work? Stop beside a <b>free taxi</b> or a <b>free truck</b>' : 'Pick any place on the <b>map</b> and the arrows take you there') : 'Slide the <b>speed lever</b>: the car holds the speed you set');
     this._speak(dt);
   }
 
@@ -541,13 +541,20 @@ export class HireMode {
     if (over > 0) { i.throttle = 0; i.brake = Math.max(i.brake, clamp(over / 5, 0, 0.6)); }
   }
 
-  /** A truck driver's hands: keys and buttons build up, so a tap is gentle and holding is firm. */
-  _soften(dt) {
-    const c = this.car.input, truck = this.job === 'cargo', k = truck ? 1 : this.trip?.p?.fast || this.trip?.c ? 1.7 : 0;
-    if (!k) { this.st = c.steer; this.br = c.brake; this.th = c.throttle; return; }
-    this.st = c.steer = approach(this.st, c.steer, (Math.abs(c.steer) < Math.abs(this.st) || c.steer * this.st < 0 ? 4.5 : 1.9) * k * dt);
-    this.br = c.brake = approach(this.br, c.brake, (c.brake < this.br ? 6 : this.br < 0.3 ? 2.4 : 0.85) * k * dt);
-    this.th = c.throttle = approach(this.th, c.throttle, (c.throttle < this.th ? 6 : 1.6) * k * dt);
+  /** Brakes for whoever is in front, unless the driver steers round them or has other plans. */
+  _mind(i, dt) {
+    const { car } = this, slow = car.vf < 2;
+    if (save.settings.mind === false || i.handbrake || car.vf < -0.1 || (i.brake > 0.1 && slow) || (slow && Math.abs(i.steer) > 0.35)) { this.held = 0; return; }
+    const room = this.traffic.ahead(car, car.spec.brake * 5.6), over = car.vf - room;
+    if (slow) {
+      // Bumper to bumper: wait a moment, then let them push on if they insist.
+      if (room > 1.2 || i.throttle < 0.02) { this.held = 0; return; }
+      if ((this.held = (this.held || 0) + dt) > 2.5) return;
+      i.throttle = 0; i.brake = car.vf > 0.3 ? 0.5 : 0;
+      return;
+    }
+    if (over < 0.3) return;
+    i.throttle = Math.min(i.throttle, over < 1 ? 0.25 : 0); i.brake = Math.max(i.brake, clamp((over - 0.6) / 3.2, 0, 1));
   }
 
   _area() {

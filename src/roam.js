@@ -8,9 +8,12 @@ import { CarModel, bakedCar } from './carmodel.js';
 import { hireTruck } from './vehicles.js';
 import { clayMat, LEVELS, NEAR } from './clay.js';
 
+/** May the player change over to one of them, and so start a shift in the middle of a drive? Off: the three ways to play stay apart, and these only belong to the street. */
+export const SWAP = false;
+
 /** What stands there, what it is for, and what it takes to get in. */
 export const FREE = {
-  people: { car: 'taxi', icon: 'taxi', color: '#ffc21a', name: 'Free taxi', get: 'Drive this taxi', mode: 'People OK' },
+  people: { car: 'taxi', icon: 'taxi', color: '#f6f7f8', name: 'Free taxi', get: 'Drive this taxi', mode: 'People OK' },
   cargo: { car: 'truck', icon: 'truck', color: '#ff922b', name: 'Free truck', get: 'Drive this truck', mode: 'Cargo OK' },
 };
 const TRY = [34, -38, 42, -46, 28, -30, 52, -56, 62, -66]; // metres along the road from a stop
@@ -93,6 +96,7 @@ export class Stands {
 
   /** What the player could get into from here. roam: free vehicles too, not only their own. */
   near(car, roam, r = 30) {
+    if (!SWAP) return null;
     let b = null, bd = r;
     for (const v of roam ? this.list : this.own ? [this.own] : []) { const d = Math.hypot(v.x - car.x, v.z - car.z); if (!v.out && d < bd) { bd = d; b = v; } }
     return b && { v: b, d: bd };
@@ -100,13 +104,13 @@ export class Stands {
   /** Pins show what can be taken, from a good way off. */
   update(t, cam, roam) {
     for (const v of [...this.list, ...(this.own ? [this.own] : [])]) {
-      const d = Math.hypot(v.x - cam.x, v.z - cam.z), on = (v.own || (roam && !v.out)) && d < 260;
+      const d = Math.hypot(v.x - cam.x, v.z - cam.z), on = SWAP && (v.own || (roam && !v.out)) && d < 260;
       v.pin.visible = on;
       if (!on) continue;
       v.pin.position.y = this.world.height(v.x, v.z) + (v.kind === 'cargo' ? 5 : 3.6) + d * 0.01 + Math.sin(t * 2.4) * 0.12;
       v.pin.scale.set(1.9, 2.4, 1).multiplyScalar(Math.min(4, Math.max(1, d / 28)));
     }
   }
-  get places() { return this.list.filter((v) => !v.out).map((v) => this.place(v)); }
+  get places() { return (SWAP ? this.list : []).filter((v) => !v.out).map((v) => this.place(v)); }
   place(v) { return { ...v, type: v.icon, name: v.own ? v.name : `${v.name}, ${v.stop.name}`, sub: v.own ? 'Stop beside it to get back in' : `Stop beside it to start ${v.mode}`, label: true, free: v, pin: undefined }; }
 }
