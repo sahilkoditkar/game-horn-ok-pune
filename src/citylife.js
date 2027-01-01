@@ -68,6 +68,7 @@ const PARADES = {
   baraat: [['band', 0, 0, 0, 0.3], ['band', 0, 0, 1.3, 0.3], ['band', 0, 1.6, 0, 0.3], ['band', 0, 1.6, 1.3, 0.3], ['dancer', 0, 3.4, 0.1, 1], ['dancer', 1, 3.9, 1.3, 1], ['dancer', 2, 5.1, 0.6, 1], ['kid', 0, 5.4, 1.5, 1], ['sari', 0, 6.5, 0, 0.7], ['sari', 1, 6.8, 1.3, 0.7], ['horse', 0, 9.4, 0.7, 0.15], ['kurta', 1, 11.6, 0.1, 0.4], ['sari', 2, 11.8, 1.2, 0.5]],
   palkhi: [['warkari', 1, 0, 0, 0.5], ['warkari', 1, 0, 1.4, 0.5], ['warkari', 0, 1.6, 0.1, 0.6], ['warkari', 0, 1.6, 1.3, 0.6], ['warkari', 0, 3.1, 0, 0.6], ['warkari', 0, 3.1, 1.4, 0.6], ['palkhi', 0, 5.8, 0.7, 0.12], ['sari', 1, 8.4, 0, 0.4], ['sari', 3, 8.4, 1.4, 0.4], ['warkari', 1, 9.9, 0.1, 0.5], ['warkari', 0, 9.9, 1.3, 0.6], ['warkari', 0, 11.4, 0.7, 0.6]],
 };
+const PAUSE = [200, 360]; // seconds without any procession between one and the next
 const YELPS = ['Aho!', 'Arre!', 'Savkash!', 'Baju!', 'Aga bai!', 'Dada!'];
 
 const shoutTex = (text, col) => canvasTex(`shout-${text}-${col}`, 256, 96, (g, w, h) => {
@@ -348,7 +349,7 @@ export class CityLife {
   // --- processions --------------------------------------------------------------------------------------------------
   _parades() {
     this.parades = Object.entries(PARADES).map(([kind, list]) => {
-      const by = new Map(), p = { kind, on: false, wait: 0, members: [], meshes: [] };
+      const by = new Map(), p = { kind, on: false, members: [], meshes: [] };
       for (const [look, i, back, over, dance] of list) { const k = look + i; if (!by.has(k)) by.set(k, []); by.get(k).push({ back, over, dance, look, i }); }
       for (const l of by.values()) {
         const { look, i } = l[0], m = this._moving(look, i, l.length);
@@ -357,6 +358,20 @@ export class CityLife {
       }
       return p;
     });
+    // A treat now and then, not on every corner: one at a time, and a while apart.
+    this.calm = this.R.range(90, 200); this.turn = this.R() < 0.5 ? 0 : 1; this.shrine = 0;
+  }
+  /** Is it time for a procession again? The dhol pathak and the wedding take turns; the pilgrims only walk near their shrines. */
+  _festive(dt, car, guide) {
+    this.calm -= dt; this.shrine -= dt;
+    if (this.parades.some((p) => p.on) || (this.tried = (this.tried || 0) - dt) > 0) return;
+    this.tried = 1.5;
+    const [dhol, baraat, palkhi] = ['dhol', 'baraat', 'palkhi'].map((k) => this.parades.find((p) => p.kind === k));
+    if (this.shrine < 0) { this._march(palkhi, car, guide); if (palkhi.on) { this.shrine = 420; return; } }
+    if (this.calm > 0) return;
+    const p = this.turn ? baraat : dhol;
+    this._march(p, car, guide);
+    if (p.on) this.turn = 1 - this.turn;
   }
   /** Finds a street for a procession, best of all one the player is about to drive down. */
   _march(p, car, guide) {
@@ -371,7 +386,7 @@ export class CityLife {
       if (!spots.length) for (const [r, i, t] of this.close) if (!t && Math.hypot(r.path.X[i] - car.x, r.path.Z[i] - car.z) > 90) spots.push([r, i]);
       if (!spots.length) return;
       const [r, i] = R.pick(spots), q = r.path;
-      if (i * q.ds < 20 || i * q.ds > q.length - 45 || this.parades.some((o) => o !== p && o.on && Math.hypot(o.x - q.X[i], o.z - q.Z[i]) < 70)) return;
+      if (i * q.ds < 20 || i * q.ds > q.length - 45) return;
       for (let k = i - 4; k < i + 9; k++) if (r.onBridge[q.wrapI(k)]) return;
       Object.assign(p, { on: true, r, s: i * q.ds, dir: 1, side: R() < 0.5 ? 1 : -1, s1: q.length - 8 });
     }
@@ -379,12 +394,13 @@ export class CityLife {
   }
   _paradeStep(dt, car, guide) {
     let loud = null, best = 1e9;
+    this._festive(dt, car, guide);
     for (const p of this.parades) {
-      if (!p.on) { if ((p.wait -= dt) < 0) { p.wait = 1.5; this._march(p, car, guide); } if (!p.on) { for (const m of p.meshes) m.flush(); continue; } }
+      if (!p.on) { for (const m of p.meshes) m.flush(); continue; }
       p.s = Math.min(p.s1, p.s + dt * 0.75);
       const c = p.r.path.at(p.s, {}), d = Math.hypot(c.x - car.x, c.z - car.z);
       p.x = c.x; p.z = c.z;
-      if (d > (p.kind === 'palkhi' ? 360 : 280) || (p.s >= p.s1 && d > 90)) { p.on = false; p.wait = 3; continue; }
+      if (d > (p.kind === 'palkhi' ? 360 : 280) || (p.s >= p.s1 && d > 90)) { p.on = false; this.calm = Math.max(this.calm, this.R.range(...PAUSE)); continue; }
       const hw = p.r.path.hw + (p.r.kind === 'street' ? 0.7 : 1.2);
       for (const q of p.members) { q.t += dt * 0.2; q.r = p.r; q.side = p.side; q.dir = p.dir; q.s = Math.max(1, p.s - q.back); q.lat = hw + q.over; q.v = p.s < p.s1 ? 1 : 0; this._pose(q, dt, car, true); }
       for (const m of p.meshes) m.flush();
