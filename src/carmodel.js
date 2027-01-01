@@ -1,7 +1,7 @@
 // Car bodies built in code. Each body is a dense loft with real wheel openings; lamps, grilles,
 // shut lines and stripes are projected onto that surface so they follow its curves.
 import * as THREE from 'three';
-import { buildTruck, dressTaxi, cabin } from './vehicles.js';
+import { buildTruck, dressTaxi, cabin, TURNS } from './vehicles.js';
 import { Clay, clayMat } from './clay.js';
 import { SKIN } from './body.js';
 import { blobShadow } from './textures.js';
@@ -126,6 +126,7 @@ function skin(rings, out) {
 function buildBody(car, q, all = null, coat = '#ffffff') {
   const S = SHAPES[car.body], L = car.len, W = car.wid / 2, r = car.wheel, R = r * 1.13;
   const body = all || new Clay(q), c = all || new Clay(q), lights = all || new Clay(q), tails = all || new Clay(q), HEAD = all ? '#fff8e2' : '#ffffff', TAIL = all ? '#c3190f' : '#ffffff';
+  if (!all) c.loose = []; // the player's own: the steering wheel moves
   const wz = [car.wb / 2, -car.wb / 2].map((z) => z + 0.015 * L);
   const fw = track(S.st, 1), fb = track(S.st, 2), ft = track(S.st, 3);
   // Wings always clear the tyres, even where the bonnet is lower than the wheel.
@@ -385,13 +386,20 @@ let clearcoat = true;
 export const setClearcoat = (on) => { clearcoat = on; };
 
 const TYRE = [0.2, 0.21], geoCache = new Map();
+/** The steering wheel, and the arms that turn it: one shape that blends between the poses. */
+function helm(l) {
+  if (!l) return null;
+  const arms = new THREE.BufferGeometry().copy(l.arms[TURNS.indexOf(0)]);
+  arms.morphAttributes.position = l.arms.map((g) => g.attributes.position);
+  return { ...l, arms };
+}
 function carGeometry(car) {
   if (geoCache.has(car.id)) return geoCache.get(car.id);
   const p = car.body === 'truck' ? buildTruck(car) : buildBody(car, 1), tw = car.body === 'truck' ? [0.26, 0.3] : TYRE, geo = (c) => (c.tris ? c.geometry() : null);
   const g = {
     wz: p.wz, r: p.r, tw: tw[1], track: tw.map((w, i) => p.outer[i] - w / 2 + 0.004),
     body: geo(p.body), extra: geo(p.extra), lights: geo(p.lights), tails: geo(p.tails), wheels: tw.map((w) => [1, -1].map((s) => p.wheel(w, s).geometry())),
-    decals: p.decals, shadow: new THREE.PlaneGeometry(car.wid * 1.3, car.len * 1.12).rotateX(-Math.PI / 2),
+    decals: p.decals, helm: helm(p.extra.loose[0]), shadow: new THREE.PlaneGeometry(car.wid * 1.3, car.len * 1.12).rotateX(-Math.PI / 2),
   };
   geoCache.set(car.id, g);
   return g;
@@ -442,6 +450,14 @@ export class CarModel {
       this.tilt.add(w);
       this.wheels.push(w);
     }));
+    if (g.helm) {
+      const w = (this.helm = new THREE.Mesh(g.helm.wheel, mat));
+      w.position.set(...g.helm.at); w.rotation.order = 'YXZ'; w.rotation.x = g.helm.pitch;
+      this.arms = new THREE.Mesh(g.helm.arms, mat);
+      w.castShadow = this.arms.castShadow = true;
+      this.body.add(w, this.arms);
+      this.turn(0);
+    }
     shadowMat.map ||= blobShadow();
     this.shadow = new THREE.Mesh(g.shadow, shadowMat);
     this.shadow.position.y = 0.025;
@@ -451,6 +467,13 @@ export class CarModel {
     this._up = new THREE.Vector3(); this._q = new THREE.Quaternion(); this._h = new THREE.Quaternion(); this._y = new THREE.Vector3(0, 1, 0);
   }
 
+  /** The driver's hands: a from -1, all the way left, to 1. */
+  turn(a) {
+    if (!this.helm) return;
+    const t = clamp(a, -1, 1), f = this.arms.morphTargetInfluences;
+    this.helm.rotation.z = t * this.parts.helm.lock;
+    for (let i = 0; i < f.length; i++) f[i] = Math.max(0, 1 - Math.abs(t - TURNS[i]) / (TURNS[1] - TURNS[0]));
+  }
   setColor(color) { this.paint.color.set(color); }
 
   set(car, pose) {
@@ -462,6 +485,7 @@ export class CarModel {
     // The contact shadow lies on the ground, whatever the car above it is doing.
     if (car.gy !== undefined) { const up = pose.y - car.gy; this.shadow.position.y = 0.025 - up; this.shadow.scale.setScalar(Math.max(0.35, 1 - Math.max(0, up) * 0.16)); }
     const st = (car.delta || 0) * 1.15;
+    this.turn(car.steer || 0);
     for (let i = 0; i < 4; i++) {
       const w = this.wheels[i];
       if (i < 2 || !car.input.handbrake) w.rotation.x = car.wheelSpin;

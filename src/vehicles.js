@@ -1,11 +1,12 @@
 // The hire fleet and everyday Pune traffic. All face +z, with their wheels on y = 0; +x is their left, the side people get in.
 import * as THREE from 'three';
 import { Clay } from './clay.js';
-import { SKIN, tone, head, arm, legs, shirt, hips } from './body.js';
+import { SKIN, tone, head, arm, holding, legs, shirt, hips } from './body.js';
 import { topi, cap, flowers } from './figures.js';
 import { ox } from './beasts.js';
 import { canvasTex } from './textures.js';
 import { CAR } from './data.js';
+import { lerp } from './util.js';
 
 const FONT = '"Kohinoor Devanagari", "Nirmala UI", "Noto Sans Devanagari", "FreeSans", "Arial Narrow", Arial, sans-serif';
 
@@ -60,17 +61,20 @@ const panel = (w, h, x, y, z, ry, tex) => {
 
 // --- people on seats -----------------------------------------------------------------------------------------------------
 const RED = '#c3190f', LAMP = '#fffbe8', AMBER = '#ff9a1f', GOLD = '#ffc83d', DARK = '#17191f';
+const PLAIN = { skin: SKIN[0], top: '#a98a5a', legs: '#6b5a3a', sleeve: 0.75, headY: 1.61, shoe: '#2a2320' };
+
 /**
  * Someone sitting with their hips at x, y, z. reach: where the hands are, from the hips: [side, up, forward].
  * o as for body.js, plus wear: shirt | kurta | sari; legs only when they can be seen.
  */
-export function sit(c, x, y, z, o, { reach = null, L = null, R = null, turn = 0, knees = true, lean = 0 } = {}) {
-  o = { skin: SKIN[0], top: '#a98a5a', legs: '#6b5a3a', sleeve: 0.75, headY: 1.61, shoe: '#2a2320', ...o };
+export function sit(c, x, y, z, o, { reach = null, L = null, R = null, turn = 0, knees = true, lean = 0, hold = null, arms = true } = {}) {
+  o = { ...PLAIN, ...o };
   c.in(x, y - 0.87, z, turn, () => {
     if (knees) legs(c, o, { amp: 0, L: L || [[0.09, 0.87, 0], [0.12, 0.88, 0.42], [0.12, 0.46, 0.44]], R: R || [[-0.09, 0.87, 0], [-0.12, 0.88, 0.42], [-0.12, 0.46, 0.44]] });
     c.in(0, 0.87, 0, 0, () => c.in(0, -0.87, 0, 0, () => {
       if (o.wear === 'sari') { c.as('cloth').ball(0, 0.9, 0.08, 0.2, 0.13, 0.24, o.main); shirt(c, o, { hem: 0.94, collar: false, buttons: false }); c.cloth([[-0.14, 0.95, 0.12], [0, 1.2, 0.15], [0.11, 1.42, 0.03], [0.12, 1.2, -0.13], [0.12, 0.9, -0.14]], [[0.05, 0.08, 0], [0.09, 0.07, 0], [0.06, 0, 0], [0.08, 0, 0], [0.09, 0, 0]], o.main, { nu: 24, nv: 10, fold: 0.006, edge: o.edge || GOLD }); } else shirt(c, o, { hem: 0.88 });
       head(c, o);
+      if (hold) { if (arms) grips(c, x, y, z, o, hold, lean); return; }
       const [l, r] = reach ? (Array.isArray(reach[0]) ? reach : [reach, reach]) : [[0.12, 0.08, 0.3], [0.12, 0.08, 0.3]];
       for (const [s, W] of [[1, l], [-1, r]]) arm(c, s, o, [[Math.max(0.24, W[0] * 0.5 + 0.16), 0.87 + W[1] * 0.45 + 0.13, W[2] * 0.45], [W[0], 0.87 + W[1], W[2]]], { amp: 0, grip: !!reach });
     }), { pitch: lean });
@@ -89,7 +93,43 @@ function cabinFull(c, zs, xs, y, seat, every = 2) {
     if ((k++ * 7) % 5 < every) c.plainer(0.5, () => sit(c, x, y + 0.14, z, PEOPLE[(k * 3) % 8], { knees: false }));
   }
 }
-const steering = (c, x, y, z, r = 0.19, pitch = -0.9, col = '#1d1f22') => c.in(x, y, z, 0, () => { c.as('plastic').ring(0, 0, 0, r, 0.013, col, { axis: 'z', seg: 30, tube: 8 }).ball(0, 0, 0, r * 0.28, r * 0.28, 0.025, col, { seg: 12 }); for (let k = 0; k < 3; k++) { const a = 1.57 + k * 2.094; c.tube([[0, 0, 0, 0.011], [Math.cos(a) * r, Math.sin(a) * r, 0, 0.011]], col, { seg: 6, sub: 1 }); } }, { pitch });
+/** Both arms of somebody sitting at x, y, z, holding on to things: [left, right], each [point, the way the bar runs, where the palm faces]. */
+function grips(c, x, y, z, o, hold, lean = 0, elbow = undefined) {
+  const C = Math.cos(lean), S = Math.sin(lean), turn = (v) => [v[0], v[1] * C + v[2] * S, v[2] * C - v[1] * S], at = (p) => { const v = turn([p[0] - x, p[1] - y, p[2] - z]); return [v[0], v[1] + 0.87, v[2]]; };
+  [1, -1].forEach((s, i) => { const [p, t, palm] = hold[i]; arm(c, s, { ...PLAIN, ...o }, holding(s, o, at(p), turn(t), turn(palm), elbow), { amp: 0, grip: true }); });
+}
+/** A handlebar's two ends, for hold: from a to b on the left, and the same on the right. */
+const bar = (a, b) => [1, -1].map((s) => [[s * (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], [s * (b[0] - a[0]), b[1] - a[1], b[2] - a[2]], [0, -1, 0.3]]);
+
+/** A steering wheel round the origin, facing the driver, on a column of length `col`. */
+function steering(c, r, col = 0.3) {
+  const K = '#1d1f22';
+  c.as('plastic').ring(0, 0, 0, r, 0.013, K, { axis: 'z', seg: 30, tube: 8 }).ball(0, 0, 0.005, r * 0.3, r * 0.26, 0.025, K, { seg: 14 });
+  for (const a of [-1.57, 0.12, 3.02]) c.tube([[0, 0, 0.006, 0.012], [Math.cos(a) * r, Math.sin(a) * r, 0, 0.011]], K, { seg: 6, sub: 1 });
+  if (col) c.tube([[0, 0, 0.01, 0.026], [0, 0, col, 0.032]], '#26292d', { seg: 10, sub: 1 });
+}
+/** The poses made for the arms of whoever drives the player's vehicle, from all the way left to all the way right. */
+export const TURNS = [-1, -0.5, 0, 0.5, 1];
+/**
+ * Somebody at the wheel. o: who; seat: [x, y, z]; w: the middle of the wheel { at, r, pitch, col, up }: pitch 0 stands
+ * upright and 1.57 lies flat, its top always away from the driver; up: how high on the rim the hands are;
+ * lock: how far it turns.
+ * If c has a list `loose`, the wheel and the arms go in there on their own, so that they can move.
+ */
+function atWheel(c, o, seat, w, { s = 1, elbow, ...more } = {}) {
+  const [x, y, z] = seat, { at, r, pitch, col, up = 0.7, lock = 0.9 } = w, C = Math.cos(pitch), S = Math.sin(pitch);
+  // In the driver's own measure, who may be a little smaller than life.
+  const hold = (turn) => [up, 3.14159 - up].map((a) => {
+    const p = Math.cos(a + turn), q = Math.sin(a + turn);
+    return [[(at[0] + p * r - x) / s, (at[1] + q * r * C) / s, (at[2] + q * r * S - z) / s], [-q, p * C, p * S], [-p, -q * C - 0.8 * S, 0.8 * C - q * S]];
+  });
+  const mine = (k, fn) => k.in(x, 0, z, 0, fn, { s }), arms = (k, turn) => mine(k, () => k.in(0, y - 0.87, 0, 0, () => grips(k, 0, y, 0, o, hold(turn), 0, elbow)));
+  mine(c, () => sit(c, 0, y, 0, o, { ...more, hold: [], arms: false }));
+  if (c.loose) {
+    const made = (fn) => { const k = new Clay(c.q); fn(k); return k.geometry(); };
+    c.loose.push({ at, pitch, lock, wheel: made((k) => steering(k, r, col)), arms: TURNS.map((t) => made((k) => arms(k, t * lock))) });
+  } else { c.in(...at, 0, () => steering(c, r, col), { pitch }); arms(c, 0); }
+}
 /** Lemon and green chillies on a thread, against the evil eye. */
 function charm(c, x, y, z) {
   if (!c.mid) return;
@@ -129,12 +169,15 @@ export function cabin(c, car, S, belt, who = 'plain') {
   c.as('plastic').sheet(8, 8, (u, v) => { const z = z0 - 0.2 + u * (D - z0 + 0.1), x = (v - 0.5) * 2 * W * 0.93; return [x, belt(z) + 0.012, z]; }, '#1b1d20', { out: [0, 1, 0] });
   c.tube([-0.93, -0.6, 0, 0.6, 0.93].map((u) => [u * W, y + 0.0, D - 0.12 - 0.17 * u * u, 0.12, 0.055]), '#23262a', { seg: 20, sub: 4, pow: 3, cap: 0.3 });
   if (!c.mid) return;
-  const fz = z0 + (z1 - z0) * 0.44, rz = z0 + 0.12, Y = y - (who.low || 0);
+  const low = who.low || 0, rz = z0 + 0.12, Y = y - low;
+  // The wheel and the hands on it stay behind the windscreen, however flat that is, and the seat goes with them.
+  const wy = y + 0.085 - low * 0.55, r = low > 0.1 ? 0.15 : 0.165, zr = S.cab[2] * L, h = (wy + r + 0.12 - y) / (S.cab[4] - y), glass = lerp(z1, zr, h < 0.58 ? (h / 0.58) * 0.5 : 0.5 + ((h - 0.58) / 0.42) * 0.5);
+  const Z = Math.min(D - 0.38, glass - 0.1, z0 + (z1 - z0) * 0.44 + 0.43), fz = Z - 0.43;
   c.as('cloth'); for (const s of [-1, 1]) c.box(s * W * 0.46, Y - 0.1, fz - 0.19, 0.44, 0.38, 0.1, seat, { r: 0.05 }).box(s * W * 0.46, Y + 0.26, fz - 0.2, 0.2, 0.14, 0.08, seat, { r: 0.04 }); c.box(0, Y - 0.1, rz - 0.12, W * 1.6, 0.36, 0.12, seat, { r: 0.05 });
   if (who === 'taxi') { c.as('cloth'); for (const s of [-1, 1]) c.box(s * W * 0.46, y + 0.12, fz - 0.185, 0.45, 0.16, 0.112, '#f1efe8', { r: 0.05 }); }
-  const X = -W * 0.46, hip = y - 0.36 - (who.low || 0); // India: the wheel is on the right
-  steering(c, X, y + 0.06, D - 0.24, 0.17, -0.55);
-  c.in(X, 0, fz - 0.03, 0, () => c.in(0, 0, 0, 0, () => sit(c, 0, hip, 0, who === 'taxi' ? TAXI_MAN : { skin: SKIN[3], top: '#5a7fc0', hair: 'short', ...who }, { knees: false, reach: [0.14, 0.42, Math.min(0.5, D - 0.25 - fz)] })), { s: 0.93 });
+  const X = -W * 0.46, hip = y - 0.36 - low; // India: the wheel is on the right
+  c.as('plastic').box(X, y - 0.06, (D - 0.1 + Z + 0.1) / 2, 0.36, 0.12, D - 0.2 - Z, '#23262a', { r: 0.04 }); // clocks
+  atWheel(c, who === 'taxi' ? TAXI_MAN : { skin: SKIN[3], top: '#5a7fc0', hair: 'short', ...who }, [X, hip, fz - 0.03], { at: [X, wy, Z], r, pitch: 0.42, col: 0.2, up: 0.8, lock: 0.6 }, { s: 0.93, elbow: [0.9, -0.3, 0, 0.27], knees: false });
   if (who === 'taxi') {
     // Gods on the dashboard, a garland, the meter.
     c.as('gold').ball(0, y + 0.09, D - 0.12, 0.035, 0.045, 0.03, GOLD, { seg: 12 }).ball(0, y + 0.15, D - 0.12, 0.024, 0.026, 0.024, GOLD, { seg: 10 }).as('cloth'); flowers(c, Array.from({ length: 9 }, (_, i) => [-0.12 + i * 0.03, y + 0.08 - Math.sin((i / 8) * 3.14) * 0.03, D - 0.07]), 12, 0.013, ['#ff922b', '#ffd43b']);
@@ -164,6 +207,7 @@ export const BED = { y: 1.02, z: -1.02, len: 3.7, wid: 1.92 };
 export function buildTruck(car, q = 1, all = null, tint = '#ffffff') {
   const L = car.len, W = car.wid / 2, r = car.wheel, wz = [car.wb / 2 + 0.25, -car.wb / 2 + 0.25], F = L / 2, B = -L / 2, back = 1.02;
   const body = all || new Clay(q), c = all || new Clay(q), lights = all || new Clay(q), tails = all || new Clay(q);
+  if (!all) c.loose = []; // the player's own: the steering wheel moves
   const top = 2.3, belt = 1.46;
   body.as('paint').coach({ w: W * 2 - 0.06, front: F - 0.02, back, r: 0.2, rb: 0.07, trim: c, crown: 0.06, paint: () => tint,
     rows: [[0.6, 0.03], [0.68, 0], [1.3, 0], [belt, 0.012, 0.03], [1.9, 0.05, 0.13], [top - 0.1, 0.075, 0.2], [top - 0.03, 0.1, 0.24], [top, 0.17, 0.32]],
@@ -173,8 +217,7 @@ export function buildTruck(car, q = 1, all = null, tint = '#ffffff') {
   const X = -0.46;
   c.as('plastic').box(0, 0.7, 1.95, W * 1.8, 0.08, 1.7, '#2a2d31', { r: 0.02 }).box(0, 1.2, F - 0.42, W * 1.78, 0.3, 0.36, '#4a2f22', { r: 0.07 }).as('cloth').box(0, 0.98, 1.42, W * 1.7, 0.18, 0.52, '#a61e1e', { r: 0.07 }).box(0, 1.12, 1.17, W * 1.7, 0.62, 0.14, '#a61e1e', { r: 0.06 });
   c.as('cloth').sheet(3, 12, (u, v) => [(v - 0.5) * W * 1.7, top - 0.16 - u * 0.1 - 0.03 * Math.abs(Math.sin(v * 25)) * u, F - 0.42 + u * 0.02], (u) => (u > 0.6 ? GOLD : '#c2255c'), { out: [0, 0, 1] });
-  steering(c, X, 1.5, F - 0.66, 0.24, -0.95);
-  sit(c, X, 1.2, 1.5, { skin: SKIN[2], top: '#e9e2cf', sleeve: 0.8, tash: 2, hair: 'short', belly: 0.05, legs: '#3f6b8a', shoe: 'chappal', hat: (h) => { h.as('cloth').ring(0, 0.06, -0.01, 0.103, 0.02, '#c92a2a', { seg: 26, sx: 0.88 }).ball(0, 0.075, -0.012, 0.092, 0.05, 0.108, '#c92a2a', { seg: 18 }); } }, { reach: [0.2, 0.33, 0.68], knees: c.hi });
+  atWheel(c, { skin: SKIN[2], top: '#e9e2cf', sleeve: 0.8, tash: 2, hair: 'short', belly: 0.05, legs: '#3f6b8a', shoe: 'chappal', hat: (h) => { h.as('cloth').ring(0, 0.06, -0.01, 0.103, 0.02, '#c92a2a', { seg: 26, sx: 0.88 }).ball(0, 0.075, -0.012, 0.092, 0.05, 0.108, '#c92a2a', { seg: 18 }); } }, [X, 1.2, 1.5], { at: [X, 1.52, 2.0], r: 0.24, pitch: 0.85, col: 0.62 }, { knees: c.hi });
   if (c.mid) { c.as('gold').ball(0.05, 1.56, F - 0.4, 0.05, 0.06, 0.04, GOLD).ball(0.05, 1.64, F - 0.4, 0.032, 0.035, 0.032, GOLD); c.as('cloth'); flowers(c, Array.from({ length: 13 }, (_, i) => [-0.6 + i * 0.1, 2.02 - Math.sin(((i % 6) / 6) * 3.14) * 0.09, F - 0.3]), 22, 0.026, ['#ff922b', '#ffd43b', '#fffdf4']); }
   // Face: grille, lamps, bumper, painted eyebrow over the screen.
   c.as('plastic').box(0, 0.82, F - 0.05, W * 1.24, 0.44, 0.06, DARK, { r: 0.03 }); c.as('chrome'); for (let i = 0; i < 5; i++) c.box(0, 0.87 + i * 0.08, F - 0.012, W * 1.18, 0.028, 0.03, '#e4e9ec', { r: 0.012 }); c.box(0, 0.8, F - 0.02, W * 1.26, 0.03, 0.05, '#e4e9ec', { r: 0.012 }).box(0, 1.25, F - 0.02, W * 1.26, 0.03, 0.05, '#e4e9ec', { r: 0.012 });
@@ -266,7 +309,7 @@ export function rickshaw(parked = false, q = 1, i = 0) {
   c.as('plastic').box(0.42, 1.02, 0.55, 0.15, 0.13, 0.1, '#e9ecef', { r: 0.02 }); c.art('meter', 0.42, 1.085, 0.497, 0.13, 0.09, Math.PI);
   if (c.mid) { c.as('cloth'); flowers(c, Array.from({ length: 13 }, (_, k) => [-0.42 + k * 0.07, 1.585 - Math.sin((k / 12) * 3.14) * 0.05, 0.62]), 22, 0.019, ['#ff922b', '#ffd43b', '#fffdf4']); }
   if (!parked) {
-    sit(c, 0, 0.75, 0.04, { skin: SKIN[1], top: '#b3925c', legs: '#8a7a55', tash: 1.4, hair: 'short', shoe: 'chappal', hat: i ? null : cap('#23272b') }, { lean: 0.1, reach: [0.28, 0.25, 0.32], L: [[0.09, 0.87, 0], [0.2, 0.9, 0.36], [0.2, 0.52, 0.36]], R: [[-0.09, 0.87, 0], [-0.2, 0.9, 0.36], [-0.2, 0.52, 0.36]] });
+    sit(c, 0, 0.75, 0.04, { skin: SKIN[1], top: '#b3925c', legs: '#8a7a55', tash: 1.4, hair: 'short', shoe: 'chappal', hat: i ? null : cap('#23272b') }, { lean: 0.1, hold: bar([0.23, 1.017, 0.455], [0.34, 0.992, 0.4]), L: [[0.09, 0.87, 0], [0.2, 0.9, 0.36], [0.2, 0.52, 0.36]], R: [[-0.09, 0.87, 0], [-0.2, 0.9, 0.36], [-0.2, 0.52, 0.36]] });
     if (i) for (const [x, p] of i === 1 ? [[0.27, PEOPLE[1]], [-0.27, PEOPLE[6]]] : [[0.1, PEOPLE[4]]]) sit(c, x, p.kid ? 0.72 : 0.84, -0.66, p, { L: [[0.09, 0.87, 0], [0.11, 0.86, 0.4], [0.11, 0.47, 0.42]], R: [[-0.09, 0.87, 0], [-0.11, 0.86, 0.4], [-0.11, 0.47, 0.42]] });
   }
   return c.geometry();
@@ -320,7 +363,7 @@ export function scooter(i = 0, parked = false, q = 1) {
     for (const s of [-1, 1]) { c.as('rubber').tube([[s * 0.24, bike ? 0.993 : 0.998, bike ? 0.275 : 0.285, 0.019], [s * 0.335, bike ? 0.978 : 1.0, bike ? 0.195 : 0.225, 0.019]], DARK, { seg: 9, sub: 1 }); c.as('metal').tube([[s * 0.2, 1.0, 0.31, 0.006], [s * 0.27, 1.16, 0.34, 0.006]], '#3a3f45', { seg: 6, sub: 1 }).as('plastic').ball(s * 0.285, 1.19, 0.335, 0.06, 0.04, 0.018, DARK, { seg: 14 }).as('chrome').ball(s * 0.285, 1.19, 0.322, 0.052, 0.033, 0.012, '#b9cbd6', { seg: 12 }); }
     if (parked) { c.as('metal').tube([[0.1, 0.28, -0.05, 0.012], [0.24, 0.035, 0.0, 0.012]], '#5b6167', { seg: 7, sub: 1 }); return; }
     const feet = bike ? [[0.09, 0.87, 0], [0.21, 0.83, 0.37], [0.2, 0.5, 0.18]] : [[0.09, 0.87, 0], [0.13, 0.86, 0.41], [0.12, 0.5, 0.33]], mir = (f) => f.map((p) => [-p[0], p[1], p[2]]);
-    sit(c, 0, 0.83, bike ? -0.2 : -0.24, RIDERS[k], { reach: bike ? [0.29, 0.17, 0.4] : [0.29, 0.19, 0.44], L: feet, R: mir(feet) });
+    sit(c, 0, 0.83, bike ? -0.2 : -0.24, RIDERS[k], { hold: bike ? bar([0.24, 0.993, 0.275], [0.335, 0.978, 0.195]) : bar([0.24, 0.998, 0.285], [0.335, 1, 0.225]), L: feet, R: mir(feet) });
     if (k === 1) sit(c, 0, 0.86, -0.56, { ...PEOPLE[3], top: '#ffd43b', legs: '#7048e8', sleeve: 1.1, shoe: 'chappal', turn: -0.25 }, { reach: [[0.17, 0.28, 0.26], [0.17, 0.28, 0.26]], L: [[0.09, 0.87, 0], [0.23, 0.84, 0.32], [0.22, 0.46, 0.2]], R: [[-0.09, 0.87, 0], [-0.23, 0.84, 0.32], [-0.22, 0.46, 0.2]] });
     if (k === 2) { c.as('metal'); c.in(0, 0.3, 0.2, 0, () => c.turn(0, 0, [[0.05, 0], [0.105, 0.01], [0.115, 0.24], [0.085, 0.3], [0.06, 0.34], [0.07, 0.36]], '#c9d0d6', { seg: 22 })); } // milk, between his feet
   }, { roll: lean });
@@ -339,8 +382,7 @@ function busBody(c, { L, W, top, paint, windows, doors, wz, r, seat, skirt = 0.3
   for (const [a, b] of doors) { c.as('metal').box(W / 2 - 0.26, 0.4, (a + b) / 2, 0.42, 0.05, Math.abs(a - b), '#7d858b', { r: 0.01 }).box(W / 2 - 0.42, 0.56, (a + b) / 2, 0.34, 0.05, Math.abs(a - b), '#7d858b', { r: 0.01 }); for (const z of [a, b]) c.as('gold').tube([[W / 2 - 0.12, 0.62, z * 0.98 + (a + b) * 0.01, 0.016], [W / 2 - 0.12, 2.0, z * 0.98 + (a + b) * 0.01, 0.016]], '#f2c230', { seg: 8, sub: 1 }); }
   // Dashboard and driver, on the right.
   c.as('plastic').box(0, 1.0, F - 0.42, W - 0.3, 0.34, 0.5, '#2a2d31', { r: 0.08 }).as('cloth').box(-0.68, 1.0, F - 1.35, 0.52, 0.14, 0.5, '#33373b', { r: 0.05 }).box(-0.68, 1.1, F - 1.6, 0.52, 0.66, 0.1, '#33373b', { r: 0.05 });
-  steering(c, -0.68, 1.46, F - 0.82, 0.25, -1.0);
-  sit(c, -0.68, 1.22, F - 1.32, { skin: SKIN[2], top: '#b3925c', tash: 1.7, belly: 0.05, hat: cap('#8a6d3f'), hair: 'short' }, { reach: [0.2, 0.28, 0.5], knees: false });
+  atWheel(c, { skin: SKIN[2], top: '#b3925c', tash: 1.7, belly: 0.05, hat: cap('#8a6d3f'), hair: 'short' }, [-0.68, 1.22, F - 1.32], { at: [-0.68, 1.5, F - 0.86], r: 0.25, pitch: 0.95, col: 0.5 }, { knees: false });
   const zs = []; for (let z = F - 2.35; z > B + 0.6; z -= 0.82) zs.push(z);
   cabinFull(c, zs, [-W / 2 + 0.36, -W / 2 + 0.83], 1.02, seat); cabinFull(c, zs.filter((z) => !doors.some(([a, b]) => z < Math.max(a, b) + 0.5 && z > Math.min(a, b) - 0.35)), [W / 2 - 0.36], 1.02, seat, 3);
   if (c.mid) { c.as('gold'); for (const x of [-0.35, 0.35]) c.tube([[x, 2.28, F - 1.8, 0.016], [x, 2.28, B + 0.5, 0.016]], '#f2c230', { seg: 8, sub: 1 }); }
@@ -386,7 +428,7 @@ export function van(q = 1) {
   for (const z of wz) for (const s of [-1, 1]) c.tyre(s * (W / 2 - 0.13), 0.32, z, 0.32, 0.19, { side: s, rim: '#d5dbe0' });
   c.as('plastic').box(0, 0.4, 0, W - 0.2, 0.06, 4.4, '#2a2d31', { r: 0.02 }).box(0, 0.84, F - 0.62, W - 0.28, 0.24, 0.4, '#33373b', { r: 0.08 }).box(0, 0.44, 0.5, W - 0.16, 1.0, 0.04, '#5b6167', { r: 0.01 });
   c.as('cloth'); for (const s of [-1, 1]) c.box(s * 0.42, 0.66, 1.02, 0.5, 0.14, 0.48, '#3d4248', { r: 0.05 }).box(s * 0.42, 0.76, 0.76, 0.5, 0.6, 0.11, '#3d4248', { r: 0.05 });
-  steering(c, -0.42, 1.12, F - 0.86, 0.19, -0.8); sit(c, -0.42, 0.88, 1.03, { skin: SKIN[0], top: '#2f9e44', sleeve: 0.75, hair: 'short', tash: 1, hat: topi }, { reach: [0.15, 0.27, 0.42], knees: c.hi });
+  atWheel(c, { skin: SKIN[0], top: '#2f9e44', sleeve: 0.75, hair: 'short', tash: 1, hat: topi }, [-0.42, 0.88, 1.03], { at: [-0.42, 1.16, 1.5], r: 0.19, pitch: 0.7, col: 0.45, up: 0.6 }, { knees: c.hi });
   // Cans of milk by the window.
   c.as('metal'); for (let k = 0; k < 3; k++) c.turn(0.5, 0.2 - k * 0.36, [[0.13, 0.46], [0.16, 0.48], [0.165, 0.9], [0.1, 1.04], [0.095, 1.14], [0.125, 1.18], [0.11, 1.24], [0.001, 1.25]], '#c9d0d6', { seg: 24 });
   for (const s of [-1, 1]) {
@@ -404,7 +446,7 @@ function lorry(q = 1) {
   c.as('paint').coach({ w: W - 0.08, front: F, back, r: 0.2, rb: 0.08, crown: 0.05, paint, arches: [[wz[0], r * 1.15, r]], rows: [[0.6, 0.03], [0.68, 0], [1.5, 0, 0.02], [2.2, 0.04, 0.12], [top - 0.08, 0.07, 0.16], [top, 0.15, 0.24]], holes: [{ on: 'f', a: -0.98, b: 0.98, y0: 1.62, y1: 2.26, frame: 0.022 }, ...['l', 'r'].map((on) => ({ on, a: 3.4, b: 2.3, y0: 1.6, y1: 2.24, open: true }))] });
   for (const z of wz) for (const s of [-1, 1]) { c.tyre(s * (W / 2 - 0.17), r, z, r, 0.25, { side: s, rim: z > 0 ? '#c92a2a' : '#f2c230' }); if (z < 0) c.tyre(s * (W / 2 - 0.46), r, z, r, 0.24, { side: s }); }
   c.as('plastic').box(0, 0.86, 2.75, W - 0.24, 0.08, 1.9, '#2a2d31', { r: 0.02 }).box(0, 1.34, F - 0.38, W - 0.3, 0.26, 0.4, '#4a2f22', { r: 0.07 }).as('cloth').box(0, 1.12, 2.22, W - 0.4, 0.16, 0.5, '#1d57c9', { r: 0.06 }).box(0, 1.24, 1.95, W - 0.4, 0.7, 0.12, '#1d57c9', { r: 0.05 });
-  steering(c, -0.6, 1.66, F - 0.72, 0.27, -1.0); sit(c, -0.6, 1.34, 2.3, { skin: SKIN[4], top: '#c9d8b0', sleeve: 0.7, tash: 2.1, beard: true, hat: (h) => h.as('cloth').ball(0, 0.066, -0.012, 0.1, 0.07, 0.116, '#7048e8').ring(0, 0.055, -0.012, 0.106, 0.022, '#5f3dc4', { seg: 24, sx: 0.88 }) }, { reach: [0.21, 0.32, 0.7], knees: false });
+  atWheel(c, { skin: SKIN[4], top: '#c9d8b0', sleeve: 0.7, tash: 2.1, beard: true, hat: (h) => h.as('cloth').ball(0, 0.066, -0.012, 0.1, 0.07, 0.116, '#7048e8').ring(0, 0.055, -0.012, 0.106, 0.022, '#5f3dc4', { seg: 24, sx: 0.88 }) }, [-0.6, 1.34, 2.3], { at: [-0.6, 1.65, 2.8], r: 0.27, pitch: 0.95, col: 0.7 }, { knees: false });
   if (c.mid) c.plainer(0.5, () => sit(c, 0.62, 1.34, 2.3, PEOPLE[7], { knees: false }));
   if (c.mid) { c.as('cloth'); flowers(c, Array.from({ length: 19 }, (_, i) => [-0.9 + i * 0.1, 2.2 - Math.sin(((i % 6) / 6) * 3.14) * 0.11, F - 0.02]), 34, 0.033, ['#ff922b', '#ffd43b', '#fffdf4']); }
   // Face.
@@ -445,8 +487,8 @@ export function tractor(q = 1) {
   if (c.mid) { for (let k = 0; k < 4; k++) for (const s of [-1, 1]) c.tube([[s * 0.2, 0.92, 2.1 + k * 0.2, 0.025], [s * 0.27, 0.8, 2.1 + k * 0.2, 0.025], [s * 0.24, 0.66, 2.1 + k * 0.2, 0.025]], k % 2 ? '#8d959b' : '#6d747a', { seg: 9, sub: 3 }); }
   c.as('rubber').tube([[0.2, 1.4, 2.75, 0.035], [0.2, 1.72, 2.75, 0.052], [0.2, 2.0, 2.75, 0.052], [0.2, 2.1, 2.75, 0.026], [0.2, 2.42, 2.72, 0.026], [0.2, 2.48, 2.64, 0.026]], '#2a2d31', { seg: 14, sub: 5 });
   // The farmer at the wheel, garland on the bonnet.
-  c.as('plastic').tube([[0, 1.05, 1.95, 0.03], [0, 1.52, 1.68, 0.025]], DARK, { seg: 9, sub: 1 }).box(0, 1.24, 1.86, 0.4, 0.2, 0.14, DARK, { r: 0.04 }); steering(c, 0, 1.54, 1.67, 0.21, -1.05);
-  c.as('cloth').box(0, 1.12, 1.02, 0.48, 0.1, 0.42, DARK, { r: 0.05 }).box(0, 1.18, 0.8, 0.48, 0.34, 0.09, DARK, { r: 0.045 }); sit(c, 0, 1.3, 1.05, { skin: SKIN[2], top: '#faf7ee', legs: '#f3ecd9', sleeve: 1.2, tash: 2.2, hairC: '#5b534c', shoe: 'chappal', hat: (h) => h.as('cloth').ball(0, 0.07, -0.012, 0.102, 0.075, 0.118, '#ff7a1a').ring(0, 0.052, -0.012, 0.108, 0.024, '#ff7a1a', { seg: 26, sx: 0.88 }).ring(0, 0.09, -0.012, 0.09, 0.022, '#e8590c', { seg: 24, sx: 0.88 }) }, { reach: [0.19, 0.27, 0.56], L: [[0.09, 0.87, 0], [0.24, 0.86, 0.4], [0.27, 0.45, 0.5]], R: [[-0.09, 0.87, 0], [-0.24, 0.86, 0.4], [-0.27, 0.45, 0.5]] });
+  c.as('plastic').tube([[0, 1.05, 1.95, 0.03], [0, 1.3, 1.8, 0.03]], DARK, { seg: 9, sub: 1 }).box(0, 1.24, 1.86, 0.4, 0.2, 0.14, DARK, { r: 0.04 });
+  c.as('cloth').box(0, 1.12, 1.02, 0.48, 0.1, 0.42, DARK, { r: 0.05 }).box(0, 1.18, 0.8, 0.48, 0.34, 0.09, DARK, { r: 0.045 }); atWheel(c, { skin: SKIN[2], top: '#faf7ee', legs: '#f3ecd9', sleeve: 1.2, tash: 2.2, hairC: '#5b534c', shoe: 'chappal', hat: (h) => h.as('cloth').ball(0, 0.07, -0.012, 0.102, 0.075, 0.118, '#ff7a1a').ring(0, 0.052, -0.012, 0.108, 0.024, '#ff7a1a', { seg: 26, sx: 0.88 }).ring(0, 0.09, -0.012, 0.09, 0.022, '#e8590c', { seg: 24, sx: 0.88 }) }, [0, 1.3, 1.05], { at: [0, 1.57, 1.53], r: 0.21, pitch: 0.95, col: 0.36 }, { L: [[0.09, 0.87, 0], [0.24, 0.86, 0.4], [0.27, 0.45, 0.5]], R: [[-0.09, 0.87, 0], [-0.24, 0.86, 0.4], [-0.27, 0.45, 0.5]] });
   c.as('metal').box(0, 0.78, 1.6, 1.1, 0.04, 0.5, '#5b6167', { r: 0.01 }); if (c.mid) { c.as('cloth'); flowers(c, Array.from({ length: 15 }, (_, k) => { const a = (k / 14) * 3.1416; return [Math.cos(a) * 0.32, 1.12 + Math.sin(a) * 0.36, 3.2]; }), 24, 0.03, ['#ff922b', '#ffd43b', '#fffdf4']); }
   // Trolley.
   c.as('metal').tube([[0, 0.62, 0.55, 0.05], [0, 0.68, -0.5, 0.06]], '#3a3f45', { seg: 12, sub: 1 }).tube([[-0.86, 0.45, -2.05, 0.05], [0.86, 0.45, -2.05, 0.05]], '#3a3f45', { seg: 10, sub: 1 }).tube([[-0.86, 0.45, -3.05, 0.05], [0.86, 0.45, -3.05, 0.05]], '#3a3f45', { seg: 10, sub: 1 }); for (const s of [-1, 1]) c.box(s * 0.45, 0.62, -2.3, 0.1, 0.16, 3.6, '#2a2d31', { r: 0.02 });

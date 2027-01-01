@@ -426,7 +426,7 @@ export class CityLife {
       q.v = damp(q.v || 0, q.run > 0 ? Math.min(9, car.speed * 0.95 + 1) : 0, 4, dt);
       if (q.run > 0) {
         q.run -= dt;
-        if ((q.bark -= dt) < 0) { q.bark = 0.45 + this.R() * 0.5; audio.bark(clamp(1.1 - d / 45, 0, 1)); if (this.R() < 0.45) this.shout('Bhau!', g.x, g.y + 1.5, g.z, '#ffc83d'); }
+        if ((q.bark -= dt) < 0) { q.bark = 0.9 + this.R() * 0.6; this.shout('Bhau!', g.x, g.y + 1.5, g.z, '#ffc83d'); } // seen, not heard
       }
       q.s = clamp(q.s + q.dir * q.v * dt, 4, q.r.path.length - 4);
       const y = this.world.height(g.x, g.z), go = q.v > 0.4;

@@ -137,9 +137,31 @@ const POSE = {
   wave: [[0.345, 1.45, 0.02], [0.4, 1.71, 0.05]], up: [[0.33, 1.52, 0.02], [0.3, 1.8, 0.05]], hip: [[0.355, 1.17, -0.09], [0.205, 1.0, 0.055]],
   hold: [[0.255, 1.13, 0.0], [0.17, 1.13, 0.24]], carry: [[0.245, 1.1, -0.01], [0.15, 1.03, 0.22]], call: [[0.29, 1.17, 0.09], [0.128, 1.45, 0.075]], strap: [[0.27, 1.15, -0.02], [0.14, 1.26, 0.13]],
 };
+/**
+ * The pose for an arm that holds a bar: P is the middle of the grip, t the way the bar runs, palm roughly where the palm faces.
+ * elbow: which way the elbow points when the arm is bent, and how far out there is room for it.
+ */
+export function holding(s, o, P, t, palm, elbow = [0.55, -0.83, -0.1]) {
+  const S = [s * (o.shoulder || 0.17) * (o.build || 1) * 0.9, 1.362, -0.004], z = 1.12 * (o.kid ? 0.95 : o.fem ? 0.9 : 1), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  let W = P, d, E;
+  t = unit(t);
+  for (let k = 0; k < 4; k++) {
+    const way = unit(add(W, S, -1)), L = Math.hypot(...add(W, S, -1)), up = 0.285, low = 0.265, a = Math.min(1, (up * up + L * L - low * low) / (2 * up * L));
+    for (let x = elbow[0]; x > -0.5; x -= 0.1) {
+      const p = [s * x, elbow[1], elbow[2]], out = unit(add(p, way, -dot(p, way)));
+      E = add(add(S, way, L > up + low ? L * 0.52 : up * a), out, L > up + low ? 0 : up * Math.sqrt(Math.max(0, 1 - a * a)));
+      if (s * E[0] < (elbow[3] || 1)) break;
+    }
+    const f = unit(add(W, E, -1));
+    d = unit(add(f, t, -dot(f, t))); // across the bar, as the forearm comes
+    let n = cross(d, t); if (dot(n, palm) < 0) n = n.map((v) => -v);
+    W = add(add(P, d, -0.088 * z), n, -0.019 * z);
+  }
+  return [[s * E[0], E[1], E[2]], [s * W[0], W[1], W[2]], d];
+}
 /** One arm. s: 1 left, -1 right. sleeve: how far down the cloth goes, 0 to 2 (1 = elbow, 2 = wrist). */
 export function arm(c, s, o, pose, { palm, grip, spread, amp = -0.42, sleeve = o.sleeve ?? 0.72, color = o.top, r = 1, bangles = null, cuff = null, wide = 0 } = {}) {
-  const [E0, W0] = typeof pose === 'string' ? POSE[pose] : pose, S = [s * (o.shoulder || 0.17) * (o.build || 1) * 0.9, 1.362, -0.004], E = [s * E0[0], E0[1], E0[2]], W = [s * W0[0], W0[1], W0[2]], k = (o.fem ? 0.84 : o.kid ? 0.86 : 1) * r;
+  const [E0, W0, aim] = typeof pose === 'string' ? POSE[pose] : pose, S = [s * (o.shoulder || 0.17) * (o.build || 1) * 0.9, 1.362, -0.004], E = [s * E0[0], E0[1], E0[2]], W = [s * W0[0], W0[1], W0[2]], k = (o.fem ? 0.84 : o.kid ? 0.86 : 1) * r;
   const draw = () => {
     const P = (t) => (t <= 1 ? mix(S, E, t) : mix(E, W, t - 1)), R = (t) => (t <= 1 ? lerp(0.049, 0.039, t) : lerp(0.039, 0.0255, t - 1)) * k;
     c.as('skin').tube([[...P(0.2), R(0.2) * 0.96], [...P(0.5), R(0.5)], [...E, R(1)], [...P(1.4), R(1.4) * 1.05], [...W, R(2)]], o.skin, { seg: 14, sub: 3 });
@@ -151,7 +173,7 @@ export function arm(c, s, o, pose, { palm, grip, spread, amp = -0.42, sleeve = o
       const col = typeof color === 'function' ? color(1.35, 1.4) : color; { const R0 = R(0) + 0.0128 + wide * 0.2; c.ball(...S, R0, R0, R0, col, { seg: 20 }); }
     }
     if (bangles && c.mid) { const d = unit(add(E, W, -1)); for (let i = 0; i < (c.hi ? 5 : 2); i++) { const q = add(W, d, 0.012 + i * 0.011); c.as('gold').tube([[...add(q, d, -0.0035), 0.031 * k], [...add(q, d, 0.0035), 0.031 * k]], bangles[i % bangles.length], { seg: 14, sub: 1, cap: 0.2 }); } }
-    hand(c, W, E, o.skin, { palm, grip, spread, size: o.kid ? 0.95 : o.fem ? 0.9 : 1 }, s);
+    hand(c, W, aim ? add(W, aim, -1) : E, o.skin, { palm, grip, spread, size: o.kid ? 0.95 : o.fem ? 0.9 : 1 }, s);
   };
   if (amp) c.swing(s * amp, 1.375, 0, 0, draw); else draw();
   return [S, E, W];

@@ -132,7 +132,6 @@ class Audio {
     else if (kind === 'scooter') for (const at of [0, 0.13]) this.tone(740, 0.08, { type: 'square', vol: v * 0.8, at, bus });
     else for (const at of Math.random() < 0.5 ? [0, 0.16] : [0, 0.12, 0.24, 0.4]) this.tone(520, 0.1, { type: 'square', vol: v, at, bus });
   }
-  bark(vol) { for (const at of [0, 0.17]) { this.tone(430, 0.1, { type: 'sawtooth', vol: 0.13 * vol, to: 210, at }); this.burst(0.08, 1100, { type: 'bandpass', q: 1.5, vol: 0.2 * vol, at }); } }
   flutter() { for (let i = 0; i < 14; i++) this.burst(0.05, 1300 + Math.random() * 900, { type: 'bandpass', q: 1.2, vol: 0.13 * (1 - i / 16), at: i * 0.055 + Math.random() * 0.02 }); }
   bleat() { const f = 330 + Math.random() * 150; for (let i = 0; i < 7; i++) this.tone(f * (i % 2 ? 1.07 : 0.96), 0.075, { type: 'sawtooth', vol: 0.075 * (1 - i / 9), at: i * 0.062 }); }
   cluck(vol = 1) { for (const [at, f] of [[0, 520], [0.11, 480], [0.22, 760]]) this.tone(f, 0.09, { type: 'sawtooth', vol: 0.06 * vol, to: f * 0.7, at }); }
