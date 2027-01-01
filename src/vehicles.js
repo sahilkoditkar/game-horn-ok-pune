@@ -55,7 +55,6 @@ const bumperArt = () => canvasTex('truck-bumper', 512, 64, (g, w, h) => {
 });
 const panel = (w, h, x, y, z, ry, tex) => {
   const m = new THREE.MeshStandardMaterial({ map: tex(), roughness: 0.55, metalness: 0.05, emissive: '#ffffff', emissiveMap: tex(), emissiveIntensity: 0.1 });
-  m.userData.shared = true;
   return { geo: new THREE.PlaneGeometry(w, h).rotateY(ry).translate(x, y, z), mat: m };
 };
 
@@ -97,7 +96,7 @@ function charm(c, x, y, z) {
   c.as('cloth').tube([[x, y + 0.3, z, 0.005], [x, y - 0.26, z, 0.005]], DARK, { seg: 5, sub: 1 }).as('plastic').ball(x, y - 0.3, z, 0.055, 0.065, 0.055, '#f2d21f', { seg: 14 });
   for (let i = 0; i < 5; i++) { const s = i % 2 ? 1 : -1; c.tube([[x - s * 0.07, y - 0.19 + i * 0.07, z + 0.012, 0.012], [x, y - 0.205 + i * 0.07, z + 0.02, 0.017], [x + s * 0.09, y - 0.235 + i * 0.07, z + 0.005, 0.003]], i === 4 ? '#7a1f1a' : '#2f9a35', { seg: 9, sub: 4 }); }
 }
-export const wiper = (c, x, y, z, w, tilt) => c.as('plastic').tube([[x, y, z, 0.009], [x + w * 0.6, y + 0.2, z - tilt * 0.2 + 0.01, 0.007]], DARK, { seg: 6, sub: 1 }).tube([[x + w * 0.25, y + 0.03, z + 0.008, 0.008], [x + w, y + 0.34, z - tilt * 0.34 + 0.008, 0.008]], DARK, { seg: 6, sub: 1 });
+const wiper = (c, x, y, z, w, tilt) => c.as('plastic').tube([[x, y, z, 0.009], [x + w * 0.6, y + 0.2, z - tilt * 0.2 + 0.01, 0.007]], DARK, { seg: 6, sub: 1 }).tube([[x + w * 0.25, y + 0.03, z + 0.008, 0.008], [x + w, y + 0.34, z - tilt * 0.34 + 0.008, 0.008]], DARK, { seg: 6, sub: 1 });
 export const lamp = (c, x, y, z, r, dir = 1, col = LAMP, bezel = '#dfe4e7') => { c.as('chrome').tube([[x, y, z - dir * 0.06, r * 1.08], [x, y, z + dir * 0.012, r * 1.16]], bezel, { seg: 22, sub: 1, cap: 0.08 }).as('lamp').ball(x, y, z + dir * 0.012, r * 0.94, r * 0.94, r * 0.34, col, { seg: 18 }); };
 /** Shiny ear-shaped mirrors on arms. */
 const mirror = (c, s, x, y, z, w = 0.15, h = 0.26, out = 0.22) => { c.as('metal').tube([[s * x, y - h * 0.5, z - 0.05, 0.011], [s * (x + out), y - h * 0.55, z + 0.04, 0.011], [s * (x + out), y, z + 0.04, 0.011]], '#2a2d31', { seg: 7, sub: 4 }).as('plastic').box(s * (x + out), y - h / 2, z + 0.03, w, h, 0.06, DARK, { r: 0.028 }).as('chrome').box(s * (x + out), y - h * 0.42, z - 0.002, w * 0.84, h * 0.84, 0.01, '#b9cbd6', { r: 0.004 }); };
@@ -351,7 +350,7 @@ function busBody(c, { L, W, top, paint, windows, doors, wz, r, seat, skirt = 0.3
   return { F, B };
 }
 /** The city bus: red and cream, two doors, a lit route board. */
-export function cityBus(q = 1) {
+function cityBus(q = 1) {
   const c = new Clay(q), W = 2.5, red = '#d1242b', cream = '#f7f1e3', wz = [3.25, -2.9], pane = (from, n, w, gap) => Array.from({ length: n }, (_, k) => [from - k * (w + gap), from - k * (w + gap) - w]);
   const paint = (y, z) => (y > 2.74 ? cream : y > 2.32 ? red : y > 1.2 ? red : y > 1.12 ? '#ffd43b' : y > 0.98 && Math.sin(z * 1.2 + y * 6) > 0.2 ? '#f6a21d' : y < 0.5 ? '#3a3f45' : y > 0.98 ? red : cream); paint.cuts = [0.5, 0.98, 1.12, 1.2, 2.32, 2.74];
   const { F, B } = busBody(c, { L: 10.4, W, top: 3.08, wz, r: 0.47, seat: '#2456b8', paint, doors: [[4.55, 3.95], [0.55, -0.6]], windows: { l: [...pane(2.65, 1, 0.95, 0.12), ...pane(1.6, 1, 0.9, 0.12), ...pane(-0.8, 4, 0.92, 0.12)], r: pane(4.3, 8, 1.0, 0.13) } });
@@ -364,7 +363,7 @@ export function cityBus(q = 1) {
   return c.geometry();
 }
 /** The red state-transport bus that goes everywhere. */
-export function stBus(q = 1) {
+function stBus(q = 1) {
   const c = new Clay(q), W = 2.45, red = '#bf1f1a', cream = '#f4e6bd', wz = [3.05, -2.65], pane = (from, n, w, gap) => Array.from({ length: n }, (_, k) => [from - k * (w + gap), from - k * (w + gap) - w]);
   const paint = (y) => (y > 2.86 ? '#e9e2d0' : y > 2.3 ? red : y > 1.24 ? red : y > 1.02 ? cream : y > 0.98 ? DARK : red); paint.cuts = [0.98, 1.02, 1.24, 2.3, 2.86];
   const { F, B } = busBody(c, { L: 9.9, W, top: 2.98, wz, r: 0.48, seat: '#7d2620', paint, sill: 1.36, doors: [[-3.65, -4.35]], windows: { open: true, l: [...pane(4.1, 7, 0.9, 0.16)], r: pane(4.1, 8, 0.9, 0.16) } });
@@ -400,7 +399,7 @@ export function van(q = 1) {
   return c.geometry();
 }
 /** A goods lorry with every panel painted. */
-export function lorry(q = 1) {
+function lorry(q = 1) {
   const c = new Clay(q), W = 2.44, F = 3.84, B = -3.86, back = 1.75, top = 2.62, wz = [2.85, -1.85, -2.95], r = 0.48, orange = '#e8590c', paint = (y) => (y > 1.42 && y < 1.5 ? GOLD : y < 0.72 ? '#23272b' : y > 2.3 ? '#1d57c9' : orange); paint.cuts = [0.72, 1.42, 1.5, 2.3];
   c.as('paint').coach({ w: W - 0.08, front: F, back, r: 0.2, rb: 0.08, crown: 0.05, paint, arches: [[wz[0], r * 1.15, r]], rows: [[0.6, 0.03], [0.68, 0], [1.5, 0, 0.02], [2.2, 0.04, 0.12], [top - 0.08, 0.07, 0.16], [top, 0.15, 0.24]], holes: [{ on: 'f', a: -0.98, b: 0.98, y0: 1.62, y1: 2.26, frame: 0.022 }, ...['l', 'r'].map((on) => ({ on, a: 3.4, b: 2.3, y0: 1.6, y1: 2.24, open: true }))] });
   for (const z of wz) for (const s of [-1, 1]) { c.tyre(s * (W / 2 - 0.17), r, z, r, 0.25, { side: s, rim: z > 0 ? '#c92a2a' : '#f2c230' }); if (z < 0) c.tyre(s * (W / 2 - 0.46), r, z, r, 0.24, { side: s }); }

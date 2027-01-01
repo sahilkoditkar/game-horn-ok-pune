@@ -205,7 +205,6 @@ export class CityLife {
       row('scoot', (d) => { const q = at(-24 + d, t.side * (hw + 1.7)); return [q[0], q[2], q[3] + Math.PI]; }, 7, 1);
       row('scoot', (d) => { const q = at(-12 + d, -t.side * (hw + 1.7)); return [q[0], q[2], q[3] + Math.PI]; }, 5, 1);
     }
-    this.parkedCount = rick.length + scoot.reduce((n, l) => n + l.length, 0);
     this._herd((q) => rickshaw(true, q), clayMat(), rick, 170);
     scoot.forEach((l, i) => this._herd((q) => scooter(i, true, q), clayMat(), l, 130));
   }

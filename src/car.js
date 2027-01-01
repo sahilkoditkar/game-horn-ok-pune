@@ -107,15 +107,6 @@ export class Car {
   /** How far past its best the front axle is pushed at full lock: more at speed, so the car runs wide. */
   _push(v, sg) { return 1 + 0.32 * smoothstep(16 * sg, 42 * sg, v); }
 
-  /** Steering input that follows a bend of curvature k (positive = left) at speed v. */
-  steerFor(k, v, sg = 1) {
-    const slow = Math.atan(this.spec.wb * k) / MAX_LOCK;
-    const need = Math.min(1, (Math.abs(k) * v * v) / this.latLimit(v, sg));
-    // Undo the curve in tyre().
-    const x = 2 * Math.sin(Math.asin(need) / 3);
-    return -lerp(slow, (Math.sign(k) * x) / this._push(v, sg), smoothstep(3, 9, v));
-  }
-
   /** @param env {ground(x, z, car, out)} and optionally {walls(car), wheelY(x, z, car)} */
   step(dt, env) {
     const sp = this.spec, inp = this.input;

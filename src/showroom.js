@@ -4,7 +4,6 @@ import { Sky } from './sky.js';
 import { CarModel } from './carmodel.js';
 import { CAR } from './data.js';
 import { damp } from './util.js';
-import { disposeScene } from './engine.js';
 
 export class Showroom {
   constructor(engine) {
@@ -74,5 +73,4 @@ export class Showroom {
   }
 
   views() { return [{ scene: this.scene, camera: this.cam }]; }
-  dispose() { this.model?.dispose(); disposeScene(this.scene); }
 }

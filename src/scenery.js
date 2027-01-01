@@ -4,12 +4,6 @@ import { Builder } from './geo.js';
 import { facade, FACADE_COUNT, shopBoards } from './textures.js';
 
 const make = {
-  pine: (b) => {
-    b.cyl(0, 0, 0, 0.28, 0.18, 1.8, 5, '#5b4330', { cap: false });
-    b.cyl(0, 1.3, 0, 2.1, 0.5, 3.0, 7, '#2f5f3a', { cap: false });
-    b.cyl(0, 3.3, 0, 1.65, 0.35, 2.7, 7, '#38704a', { cap: false });
-    b.cyl(0, 5.2, 0, 1.15, 0, 2.9, 7, '#447e50');
-  },
   leafy: (b) => {
     b.cyl(0, 0, 0, 0.32, 0.2, 2.6, 6, '#6b4f36', { cap: false });
     b.beam([0, 2.0, 0], [1.2, 3.4, 0.5], 0.16, '#6b4f36'); b.beam([0, 2.2, 0], [-1.1, 3.5, -0.3], 0.14, '#6b4f36');
@@ -325,25 +319,23 @@ function cabin(b) {
 }
 
 // Collision radius per unit of scale; 0 = drive through. `soft` props break instead of stopping the car.
-export const SOLID = { pine: 0.35, leafy: 0.4, autumn: 0.38, poplar: 0.35, palm: 0.35, cactus: 0.4, rock: 1.25, rockRed: 1.5, bush: 0.7, dryBush: 0.5, lamp: 0.15, bale: 0.8, post: 0.1 };
+export const SOLID = { leafy: 0.4, autumn: 0.38, poplar: 0.35, palm: 0.35, cactus: 0.4, rock: 1.25, rockRed: 1.5, bush: 0.7, dryBush: 0.5, lamp: 0.15, bale: 0.8, post: 0.1 };
 export const SOFT = { cactus: ['#4f8450', '#5b935b'], bush: ['#6d9440', '#587a32'], dryBush: ['#a9954f'], lamp: ['#4a5058', '#ffe2a0'], bale: ['#d9b65a', '#c79f45'], post: ['#eef0ee', '#d8372a'] };
 export const BOXES = { houseA: [5.1, 4.8], houseB: [4.6, 4.8], houseC: [5.1, 4.7], cabin: [4.4, 4.6], adobe: [4.7, 4.5], barn: [5.5, 7.2] };
 // Wall washes, multiplied into the whole house.
 export const WASH = { houseA: [[1, 1, 1], [1, 0.9, 0.7], [0.82, 0.95, 0.86], [1, 0.84, 0.76]], houseB: [[1, 1, 1], [1, 0.93, 0.74], [0.95, 0.84, 0.76], [0.84, 0.93, 1]], houseC: [[1, 1, 1], [0.76, 0.93, 0.9], [1, 0.87, 0.66], [0.98, 0.8, 0.78], [0.8, 0.86, 1]] };
 
 const geos = new Map();
-export function propGeo(name) {
+function propGeo(name) {
   if (!geos.has(name)) {
     const b = new Builder();
     make[name](b);
     const g = b.geometry();
-    g.userData.shared = true;
     geos.set(name, g);
   }
   return geos.get(name);
 }
 const propMat = new THREE.MeshLambertMaterial({ vertexColors: true });
-propMat.userData.shared = true;
 export const vertexMat = () => propMat;
 
 /** Collects thousands of props and draws them as instanced meshes, one per kind and map tile. */

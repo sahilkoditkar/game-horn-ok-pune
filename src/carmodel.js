@@ -107,16 +107,12 @@ function creased(tris, deg = 32) {
 
 const quadTo = (out, a, b, c, d) => { out.push(...a, ...b, ...c, ...a, ...c, ...d); };
 
-/** Closed rings joined into a skin, with flat ends. Rings run clockwise seen from the nose. */
-function skin(rings, out = [], ends = true) {
+/** Closed rings joined into a skin, open at both ends. Rings run clockwise seen from the nose. */
+function skin(rings, out) {
   const M = rings[0].length;
   for (let i = 0; i < rings.length - 1; i++) for (let k = 0; k < M; k++) {
     const j = (k + 1) % M;
     quadTo(out, rings[i][k], rings[i][j], rings[i + 1][j], rings[i + 1][k]);
-  }
-  if (ends) for (const [r, flip] of [[rings[0], 0], [rings[rings.length - 1], 1]]) {
-    const m = r.reduce((s, p) => [s[0] + p[0] / M, s[1] + p[1] / M, s[2] + p[2] / M], [0, 0, 0]);
-    for (let k = 0; k < M; k++) { const j = (k + 1) % M; if (flip) out.push(...m, ...r[k], ...r[j]); else out.push(...m, ...r[j], ...r[k]); }
   }
   return out;
 }
@@ -190,7 +186,7 @@ function buildBody(car, q, all = null, coat = '#ffffff') {
     for (let i = p.length - 2; i > 0; i--) out.push(pt(p[i], -1));
     return out;
   };
-  skin(rows.map(ringAt), paint, false);
+  skin(rows.map(ringAt), paint);
   // Both ends are closed from side to side, following their curve.
   for (const [z, dir] of [[rows[0], -1], [rows[rows.length - 1], 1]]) {
     const p = section(z), w = Math.max(...p.map((q) => q[0])) || 1, n = c.seg(24, 6), P = (i, k) => { const x = (1 - (2 * k) / n) * p[i][0]; return [x, p[i][1], z + bow(z, x / w)]; };
@@ -384,7 +380,6 @@ function buildBody(car, q, all = null, coat = '#ffffff') {
 
 const headMat = new THREE.MeshStandardMaterial({ color: '#fdfbf0', emissive: '#fff4d6', emissiveIntensity: 1.5, roughness: 0.15 });
 const shadowMat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
-for (const m of [headMat, shadowMat]) m.userData.shared = true;
 let clearcoat = true;
 /** Clear-coat paint looks best but costs more; low quality turns it off. */
 export const setClearcoat = (on) => { clearcoat = on; };
@@ -398,8 +393,6 @@ function carGeometry(car) {
     body: geo(p.body), extra: geo(p.extra), lights: geo(p.lights), tails: geo(p.tails), wheels: tw.map((w) => [1, -1].map((s) => p.wheel(w, s).geometry())),
     decals: p.decals, shadow: new THREE.PlaneGeometry(car.wid * 1.3, car.len * 1.12).rotateX(-Math.PI / 2),
   };
-  for (const d of g.decals) d.geo.userData.shared = true;
-  g.shadow.userData.shared = true;
   geoCache.set(car.id, g);
   return g;
 }
@@ -420,7 +413,7 @@ export function bakedCar(car, color, q = 1) {
   for (const i of at) { a[i] = k[0]; a[i + 1] = k[1]; a[i + 2] = k[2]; }
   for (const n in g.attributes) out.setAttribute(n, n === 'color' ? new THREE.BufferAttribute(a, 4, true) : g.attributes[n]);
   out.setIndex(g.index); for (const v of g.groups) out.addGroup(v.start, v.count, v.materialIndex);
-  out.boundingSphere = g.boundingSphere; out.userData.shared = true;
+  out.boundingSphere = g.boundingSphere;
   painted.set(key, out);
   return out;
 }

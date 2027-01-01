@@ -6,13 +6,13 @@ const cache = new Map();
 let anisotropy = 8;
 export const setAnisotropy = (n) => { anisotropy = n; };
 
-export function canvasTex(key, w, h, draw, { srgb = true, repeat = true } = {}) {
+export function canvasTex(key, w, h, draw, { repeat = true } = {}) {
   if (cache.has(key)) return cache.get(key);
   const c = document.createElement('canvas');
   c.width = w; c.height = h;
   draw(c.getContext('2d'), w, h);
   const t = new THREE.CanvasTexture(c);
-  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+  t.colorSpace = THREE.SRGBColorSpace;
   if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.anisotropy = anisotropy;
   cache.set(key, t);
@@ -110,13 +110,6 @@ function paintRoad(g, w, h, o) {
     return;
   }
   speckle(g, w, h, 21, 26000, 30, 190, 2.2, 0.28);
-  if (o.rubber) {
-    const k = g.createLinearGradient(0, 0, w, 0);
-    k.addColorStop(0.1, 'rgba(20,20,24,0)'); k.addColorStop(0.36, 'rgba(20,20,24,.22)'); k.addColorStop(0.5, 'rgba(20,20,24,.12)');
-    k.addColorStop(0.64, 'rgba(20,20,24,.22)'); k.addColorStop(0.9, 'rgba(20,20,24,0)');
-    g.fillStyle = k;
-    g.fillRect(0, 0, w, h);
-  }
   if (o.worn) {
     const R = rng(8);
     for (let i = 0; i < 16; i++) {

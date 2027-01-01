@@ -180,24 +180,20 @@ export const roadCols = (hw, verge = 8) => [
 ];
 
 /** Ribbon that follows a path. `cols` are lateral offsets with height drops: [[lat, drop, u], ...] from left to right. */
-export function ribbon(path, cols, { from = 0, to = null, closed = path.closed, vLen = 24, base = path.base, lift = 0, step = 1, color = null } = {}) {
+export function ribbon(path, cols, { from, to, lift, color }) {
   const idx = [];
-  const end = to ?? (closed ? path.n : path.n - 1);
-  for (let i = from; i <= end; i += step) idx.push(i);
-  if (idx[idx.length - 1] !== end) idx.push(end);
+  for (let i = from; i <= to; i++) idx.push(i);
   const M = cols.length, pos = [], nor = [], uv = [], ix = [], col = [];
-  // Whole number of texture repeats round a closed loop.
-  const len = path.length, reps = closed && to == null ? Math.max(1, Math.round(len / vLen)) / len : 1 / vLen;
   for (let r = 0; r < idx.length; r++) {
     const i = path.wrapI(idx[r]), x = path.X[i], z = path.Z[i], lx = path.TZ[i], lz = -path.TX[i];
     for (const c of cols) {
       const lat = typeof c[0] === 'function' ? c[0](i) : c[0];
-      const px = x + lx * lat, pz = z + lz * lat, y = base(px, pz);
-      const e = 2, gx = (base(px + e, pz) - base(px - e, pz)) / (2 * e), gz = (base(px, pz + e) - base(px, pz - e)) / (2 * e), q = 1 / Math.hypot(gx, 1, gz);
+      const px = x + lx * lat, pz = z + lz * lat, y = path.base(px, pz);
+      const e = 2, gx = (path.base(px + e, pz) - path.base(px - e, pz)) / (2 * e), gz = (path.base(px, pz + e) - path.base(px, pz - e)) / (2 * e), q = 1 / Math.hypot(gx, 1, gz);
       pos.push(px, y - c[1] + lift, pz);
       nor.push(-gx * q, q, -gz * q);
-      uv.push(c[2], idx[r] * path.ds * reps);
-      if (color) { if (c[3] === 0) col.push(1, 1, 1); else col.push(...color(px, pz, y)); }
+      uv.push(c[2], idx[r] * path.ds / 24);
+      if (c[3] === 0) col.push(1, 1, 1); else col.push(...color(px, pz, y));
     }
     if (r) for (let k = 0; k < M - 1; k++) {
       const a = (r - 1) * M + k, b = a + 1, c = a + M, d = c + 1;
@@ -208,7 +204,7 @@ export function ribbon(path, cols, { from = 0, to = null, closed = path.closed, 
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  if (color) g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   g.setIndex(ix);
   g.computeBoundingSphere();
   return g;

@@ -142,7 +142,7 @@ export class Hud {
 
 /** All roads painted once; the minimap rotates and crops this picture. */
 let rm = null;
-export function roadMap() {
+function roadMap() {
   if (rm) return rm;
   const n = 1900, k = n / (HALF * 2);
   rm = document.createElement('canvas');

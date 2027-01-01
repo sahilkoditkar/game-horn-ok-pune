@@ -48,7 +48,6 @@ export class UI {
     this._focus(s.focus);
     return s;
   }
-  replace(s) { this.top?.el.remove(); this.stack.pop(); return this.push(s); }
   pop() {
     this.stack.pop()?.el.remove();
     if (this.top) { this.top.el.hidden = false; this.refresh(); }

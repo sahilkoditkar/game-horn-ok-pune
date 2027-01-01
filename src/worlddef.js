@@ -67,7 +67,7 @@ export function inland(x, z) {
   return e;
 }
 /** Small islands off the shore: x, z and radius. */
-export const ISLETS = [[-2700, -2150, 120], [-2920, -1960, 70], [-300, -2850, 130], [640, -1720, 95], [1500, -700, 150], [1720, -520, 75], [2250, 300, 110], [300, 2650, 135], [-250, 2500, 70], [-2700, 1950, 140], [-2480, 2180, 75]];
+const ISLETS = [[-2700, -2150, 120], [-2920, -1960, 70], [-300, -2850, 130], [640, -1720, 95], [1500, -700, 150], [1720, -520, 75], [2250, 300, 110], [300, 2650, 135], [-250, 2500, 70], [-2700, 1950, 140], [-2480, 2180, 75]];
 /** Metres to the edge of the city: negative inside, positive outside. */
 export const cityDist = (x, z) => -bilinear(cityGrid, x, z);
 
@@ -314,7 +314,7 @@ const ROADS = [
 /** What the wheels feel on each kind of road top; anything else is asphalt. */
 const TOP_SURFACE = { dirt: 'dirt', sand: 'hardsand', cobble: 'cobble' };
 
-export const WIDTH = { highway: 16, coast: 11, lane: 8.5, street: 13, dirt: 7.5 };
+const WIDTH = { highway: 16, coast: 11, lane: 8.5, street: 13, dirt: 7.5 };
 export const LIMIT = { highway: 28, coast: 23, lane: 17, street: 13, dirt: 11 }; // traffic speed, m/s
 const RANK = { highway: 4, coast: 3, street: 2, lane: 1, dirt: 0 };
 

@@ -25,7 +25,6 @@ const pheta = (col, gold = '#ffd43b', jewel = false) => (c) => {
 };
 const sunhat = (col, band) => (h) => h.in(0, 0.022, 0, 0, (c) => c.as('cloth').turn(0, -0.012, [[0.0, 0.142], [0.05, 0.14], [0.083, 0.115], [0.094, 0.062]].reverse(), (u) => (u < 0.42 ? band : col), { seg: 26 }).turn(0, -0.012, [[0.178, 0.028], [0.15, 0.05], [0.092, 0.062]], col, { seg: 30, wave: (a) => 1 + 0.03 * Math.sin(a * 3) }), { pitch: -0.08 });
 const cap = (col, brim = col) => (c) => { c.as('cloth').ball(0, 0.036, -0.01, 0.097, 0.106, 0.116, col, { seg: 26, to: 0.5 }); c.sheet(4, c.seg(12, 5), (u, v) => { const a = (v - 0.5) * 2; return [Math.sin(a) * (0.092 + u * 0.012), 0.044 - u * 0.012 - 0.012 * a * a * u, Math.cos(a) * (0.1 + u * 0.075)]; }, brim, { out: [0, 1, 0] }); };
-const scarf = (col, edge) => (c) => c.as('cloth').sheet(c.seg(12, 4), c.seg(30, 8), (u, v) => { const b = 0.62 + v * (6.28319 - 1.24), a = 0.02 + u * 2.35; return [Math.sin(a) * Math.sin(b) * 0.099, Math.cos(a) * 0.137 - u * 0.02, Math.sin(a) * Math.cos(b) * 0.118 - 0.004]; }, (u, v) => (v < 0.05 || v > 0.95 ? edge : col), { out: [0, 0.3, -1] });
 
 // --- things in hands -----------------------------------------------------------------------------------------------------
 const bag = (c, x, y, z, w, h, d, col, { turn = 0, strap = 0.16, kind = 'cloth' } = {}) => c.in(x, y, z, turn, () => { c.as(kind).box(0, -h, 0, w, h, d, col, { r: 0.028 }); if (c.mid) { for (const s of [-1, 1]) c.tube([[-w * 0.28, -0.01, s * d * 0.38, 0.0065], [-w * 0.2, strap * 0.75, s * 0.01, 0.0065], [w * 0.2, strap * 0.75, s * 0.01, 0.0065], [w * 0.28, -0.01, s * d * 0.38, 0.0065]], tone(col, 0.7), { seg: 6, sub: 4 }); c.box(0, -h * 0.72, 0, w * 1.01, 0.02, d * 1.01, tone(col, 1.35), { r: 0.006 }); } });
@@ -62,7 +61,7 @@ const stick = (c, p, q, r = 0.012, col = '#d9a86a') => c.as('old').tube([[...p, 
 
 // --- characters -------------------------------------------------------------------------------------------------------------
 const base = (i, more) => ({ skin: pick(SKIN, i), i, ...more });
-/** Plain arms: one may wave. o.poses = [left, right]. */
+/** Plain arms: one may wave. */
 function both(c, o, wave, opt = {}, [l, r] = ['down', 'down']) {
   arm(c, 1, o, l, opt);
   arm(c, -1, o, wave ? 'wave' : r, wave ? { ...opt, palm: [0, 0.1, 1], spread: 0.09, amp: 0 } : opt);
@@ -125,7 +124,7 @@ const LOOKS = {
     });
     if (c.mid) c.as('cloth').box(-0.2, 0.93, -0.2, 0.05, 0.2, 0.09, '#339af0', { r: 0.02 });
   },
-  office(c, i) {
+  office(c) {
     const o = base(1, { top: (y, a) => (Math.sin(a * 26) > 0.78 ? '#b9cfe8' : '#f3f6f9'), legs: '#343a46', shoe: '#1d1613', sleeve: 1.93, belly: 0.1, build: 1.07, hair: 'bald', hairC: '#3b332d', tash: 1.5, glasses: '#1f2226', face: 'sing', brow: 1, tilt: 0.1, headY: 1.61 });
     legs(c, o, { r: 1.1 }); hips(c, o); const f = shirt(c, o, { hem: 0.88, tuck: true, pocket: true }); belt(c, o, 0.9); head(c, o);
     c.as('cloth').box(0, 1.395, 0.074, 0.045, 0.045, 0.03, '#a61e1e', { r: 0.012 });
@@ -181,7 +180,7 @@ const LOOKS = {
       } else both(c, o, wave || true, {}, ['hip', 'down']);
     }, { s: [0.7, 0.72, 0.68, 0.66][j] });
   },
-  farmer(c, i, wave) {
+  farmer(c) {
     const o = base(2, { skin: SKIN[2], top: '#faf7ee', sleeve: 1.3, tash: 2, hairC: '#d9d5cc', browC: '#8f8a80', face: 'smile', shoe: 'chappal', hat: topi, belly: 0.01, tilak: 'dot' });
     dhoti(c, o, '#f3ecd9', '#2b8a3e'); shirt(c, o, { hem: 0.72, folds: 0.03, pocket: true }); head(c, o);
     c.as('cloth').cloth([[0.13, 1.1, 0.13], [0.125, 1.41, 0.02], [0.13, 1.05, -0.14]], [[0.055, 0, 0], [0.045, 0, 0], [0.055, 0, 0]], '#c92a2a', { nu: 16, nv: 8, fold: 0.006, edge: '#ffd43b' });
@@ -295,7 +294,7 @@ const LOOKS = {
   },
 };
 /** The saffron flag: two tails, rippling. */
-export function bhagwa(c, [x, y, z], h, w) {
+function bhagwa(c, [x, y, z], h, w) {
   c.as('old').tube([[x, y, z, 0.019], [x, y + h, z + 0.05, 0.015]], '#8a5a34', { seg: 10, sub: 1 }).as('gold').turn(x, z + 0.05, [[0.02, y + h - 0.01], [0.032, y + h + 0.03], [0.012, y + h + 0.06], [0.002, y + h + 0.13]], '#ffd43b', { seg: 14 });
   const top = y + h - 0.05, H = 0.95;
   c.ripple((p) => Math.max(0, p[0] - x) * 0.14, (p) => -(p[0] - x) * 5 + p[1] * 1.5, () => { for (const k of [0, 1]) c.as('cloth').sheet(c.seg(22, 5), c.seg(8, 3), (u, v) => { const a = top - k * H * 0.44, X = u * w * (k ? 0.86 : 1), hi = a - u * 0.1, lo = a - H * 0.58 + u * (H * 0.46); return [x + X, hi + (lo - hi) * v, z + 0.045 + Math.sin(u * 6 + k) * 0.05 * u]; }, (u, v) => (v < 0.12 || v > 0.9 ? '#ffb03a' : '#f76707'), { out: [0, 0, 1] }); });
@@ -366,6 +365,6 @@ export function palkhi(q = 1) {
   }));
   return c.geometry();
 }
-export { LOOKS, base, pheta, topi, cap, scarf, flowers, haar, dhol, hand, foot };
+export { LOOKS, base, pheta, topi, cap, flowers, dhol, hand, foot };
 export { cow, goat, dog } from './beasts.js';
 export { cargoMesh } from './loads.js';

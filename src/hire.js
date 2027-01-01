@@ -146,7 +146,7 @@ export class HireMode {
     this.line = new RouteLine(this.scene);
     this.car = new Car(carSpec(this.ride));
     this.view = new PlayerView(app, this.scene, this.car, { color: this.color });
-    this.acc = 0; this.t = 0; this.combo = 0; this.comboT = 0;
+    this.acc = 0; this.t = 0;
     this.region = '';
     this._newShift();
     this.traffic.update(0, this.car, true);
@@ -498,10 +498,9 @@ export class HireMode {
       fx.particles.sparks(h.x, car.y, h.z, Math.round(4 + p * 12), car.vx, car.vz);
       // Somebody else driving into the car is not the driver's fault.
       if (!h.theirs && (car.speed > 2 || p > 0.3)) this.trip?.hit(p);
-      this.combo = 0;
     }
     for (const h of car.hits || []) { if (h.type === 'wall') this.trip?.hit(h.power); else if (h.type === 'land') this.trip?.hit(h.power * 0.5); }
-    this._nearMiss(dt);
+    this._nearMiss();
     for (const s of world.smashed.splice(0)) { this.debris.burst(s.x, s.y, s.z, car.vx, car.vz, 9, s.colors, 0.45); audio.smash(); view.rig.kick(0.25); this.trip?.hit(0.12); }
     this._job(dt);
     if (!this.hud) return; // the shift ended and a menu took over
@@ -621,7 +620,7 @@ export class HireMode {
       L.surface.position.y = 0.42 + (t.load / 100) * 0.27;
     } else {
       const k2 = TALL[t.job.cargo] || 1; L.rotation.z = clamp(c.ay * 0.008 * k2, -0.07 * k2, 0.07 * k2); L.rotation.x = clamp(-c.ax * 0.006 * k2, -0.05 * k2, 0.05 * k2);
-      const F = this.force_ = Math.max(0, (t.force || 0) - t.c.sway) + (t.shaking || 0) * 3, puff = (n, o) => { if (F > 0.3 && Math.random() < dt * n) { const [x, z] = at((Math.random() - 0.5) * 1.5, BED.z + (Math.random() - 0.5) * 2.6); P.add(x, c.y + 1.9, z, { vx: c.vx * 0.7 + (Math.random() - 0.5) * 3, vy: 1.6 + Math.random() * 2, vz: c.vz * 0.7 + (Math.random() - 0.5) * 3, a: 0.95, ...o }); } };
+      const F = Math.max(0, (t.force || 0) - t.c.sway) + (t.shaking || 0) * 3, puff = (n, o) => { if (F > 0.3 && Math.random() < dt * n) { const [x, z] = at((Math.random() - 0.5) * 1.5, BED.z + (Math.random() - 0.5) * 2.6); P.add(x, c.y + 1.9, z, { vx: c.vx * 0.7 + (Math.random() - 0.5) * 3, vy: 1.6 + Math.random() * 2, vz: c.vz * 0.7 + (Math.random() - 0.5) * 3, a: 0.95, ...o }); } };
       this.rattle = (this.rattle || 0) - dt;
       if (L.goats) {
         // They stand about, and jump when they are upset.
@@ -651,9 +650,8 @@ export class HireMode {
     }
   }
 
-  _nearMiss(dt) {
+  _nearMiss() {
     const { car } = this, s = Math.sin(car.h), c = Math.cos(car.h);
-    if ((this.comboT -= dt) < 0) this.combo = 0;
     if (car.speed < 10 || this.phase !== 'ride') return;
     for (const o of this.traffic.cars) {
       if (!o.on || o.near) continue;

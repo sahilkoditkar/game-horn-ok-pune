@@ -230,13 +230,13 @@ export function needs(job) {
   return { pace: soft ? 'slow' : fast ? 'fast' : 'steady', max, min: fast && p?.thrill ? 60 : 0, rules: rules.slice(0, 3) };
 }
 /** What cost the stars, in words. */
-export const BLAME = { time: 'took too long', hard: 'braked or turned too hard', fast: 'went too fast', bumps: 'too many bumps', hit: 'too many knocks', horn: 'too much horn' };
+const BLAME = { time: 'took too long', hard: 'braked or turned too hard', fast: 'went too fast', bumps: 'too many bumps', hit: 'too many knocks', horn: 'too much horn' };
 
 /** What a job pays for a route of dist metres, before tips. */
 export const fareFor = (j, dist) => Math.round(((j.base + dist * 0.12) * j.rate * (twistOf(j)?.pay || 1)) / 5) * 5;
 
 /** Seconds a good, unhurried driver needs. Long trips are mostly open road, where they go faster. */
-export const parTime = (dist, truck = false) => 8 + Math.min(dist, 700) / (truck ? 9 : 11.5) + Math.max(0, dist - 700) / (truck ? 13 : 17);
+const parTime = (dist, truck = false) => 8 + Math.min(dist, 700) / (truck ? 9 : 11.5) + Math.max(0, dist - 700) / (truck ? 13 : 17);
 
 const pick = (v) => (Array.isArray(v) ? v[Math.floor(Math.random() * v.length)] : v);
 
@@ -366,7 +366,6 @@ export class Trip {
     if (this.p.horn && this.horns > 2) { this.patience = Math.max(0, this.patience - this.p.horn); this.lost.horn += this.p.horn; this.hooted = this.t; this.say('horn'); } else if (!this.p.horn && this.horns > 2) this.say('horn');
   }
 
-  get score() { return this.p && this.c ? Math.min(this.patience, this.load) : this.p ? this.patience : this.load; }
   get stars() {
     if (this.over) return 0;
     const grade = (v, a, b) => (v >= a ? 3 : v >= b ? 2 : 1);

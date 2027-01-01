@@ -12,7 +12,7 @@ import { clayMat, LEVELS, NEAR } from './clay.js';
 export const SWAP = false;
 
 /** What stands there, what it is for, and what it takes to get in. */
-export const FREE = {
+const FREE = {
   people: { car: 'taxi', icon: 'taxi', color: '#f6f7f8', name: 'Free taxi', get: 'Drive this taxi', mode: 'People OK' },
   cargo: { car: 'truck', icon: 'truck', color: '#ff922b', name: 'Free truck', get: 'Drive this truck', mode: 'Cargo OK' },
 };

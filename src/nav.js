@@ -157,8 +157,8 @@ export class RoadGraph {
       const h0 = Math.atan2(p0.tx * dir, p0.tz * dir);
       if (lastH != null) {
         const d = wrapAngle(h0 - lastH);
-        if (Math.abs(d) > 0.5) turns.push({ at: len, dir: Math.sign(d), sharp: Math.abs(d), road: g.road.name });
-        else if (g.road !== lastRoad) turns.push({ at: len, dir: 0, sharp: 0, road: g.road.name });
+        if (Math.abs(d) > 0.5) turns.push({ at: len, dir: Math.sign(d), road: g.road.name });
+        else if (g.road !== lastRoad) turns.push({ at: len, dir: 0, road: g.road.name });
       }
       const n = Math.max(1, Math.ceil(L / 8)), o = {};
       for (let i = 0; i <= n; i++) { g.road.path.at(lerp(g.a, g.b, i / n), o); put(o.x, o.y, o.z); }

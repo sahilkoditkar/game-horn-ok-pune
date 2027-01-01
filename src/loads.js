@@ -9,7 +9,7 @@ const FLOWER = ['#ff922b', '#ffd43b', '#ff922b', '#fffdf4'];
 const string = (c, f, n, r, cols = FLOWER) => { for (let i = 0; i < n; i++) c.ball(...f(i / (n - 1)), r, r, r, cols[i % cols.length], { seg: 8 }); };
 /** A steel cooking pot with a rolled rim and riveted handles. */
 function patila(c, x, z, r, h) {
-  c.as('chrome').turn(x, z, [[r * 0.2, 0.004], [r * 0.84, 0.004], [r * 0.95, 0.05], [r, h * 0.35], [r * 0.985, h * 0.8], [r * 0.95, h * 0.9], [r * 0.955, h * 0.94], [r * 1.07, h * 0.985]], (u, a) => (u < 0.42 ? '#b9b4ae' : '#dfe5e9'), { seg: 60 });
+  c.as('chrome').turn(x, z, [[r * 0.2, 0.004], [r * 0.84, 0.004], [r * 0.95, 0.05], [r, h * 0.35], [r * 0.985, h * 0.8], [r * 0.95, h * 0.9], [r * 0.955, h * 0.94], [r * 1.07, h * 0.985]], (u) => (u < 0.42 ? '#b9b4ae' : '#dfe5e9'), { seg: 60 });
   c.turn(x, z, [[r * 1.07, h * 0.985], [r * 1.075, h], [r * 0.99, h], [r * 0.93, h * 0.92], [r * 0.93, h * 0.3]], '#e8edf0', { seg: 60 });
   for (const s of [-1, 1]) { c.as('metal').tube([[x + s * r * 0.98, h * 0.72, z - 0.11, 0.016], [x + s * (r + 0.085), h * 0.76, z - 0.09, 0.016], [x + s * (r + 0.085), h * 0.76, z + 0.09, 0.016], [x + s * r * 0.98, h * 0.72, z + 0.11, 0.016]], '#aab2b8', { seg: 10, sub: 5 }); for (const e of [-1, 1]) c.ball(x + s * r * 0.995, h * 0.72, z + e * 0.11, 0.02, 0.028, 0.028, '#c2c9ce', { seg: 10 }); }
 }
@@ -40,7 +40,7 @@ function ganpati(c) {
   c.as('gold').tube([[-0.63, 1.0, 0.03, 0.014], [-0.63, 1.42, 0.03, 0.014]], gold, { seg: 12, sub: 1 }).sheet(4, c.seg(12, 5), (u, v) => { const a = (v - 0.5) * 1.9; return [-0.632 - Math.cos(a) * 0.14 * u, 1.36 + Math.sin(a) * 0.105 * (0.4 + 0.6 * u), 0.03 + 0.012 * (1 - u)]; }, '#e9eef1', { out: [0, 0, 1] });
   c.ring(0.63, 1.31, 0.03, 0.075, 0.013, gold, { axis: 'z', seg: 28 }).tube([[0.63, 1.24, 0.03, 0.013], [0.64, 1.08, 0.05, 0.013], [0.66, 0.99, 0.03, 0.006]], gold, { seg: 10, sub: 4 });
   // The head of an elephant.
-  const y = 1.12, skin = (u, v) => B;
+  const y = 1.12, skin = () => B;
   c.as('paint').sheet(c.seg(30, 8), c.seg(40, 10), (u, v) => {
     const a = u * Math.PI, b = v * 6.28319, X = Math.sin(a) * Math.sin(b), Y = Math.cos(a), Z = Math.sin(a) * Math.cos(b), up = Math.max(0, Y), dn = Math.max(0, -Y);
     return [X * 0.235 * (1 + 0.1 * up - 0.24 * dn), y + Y * 0.235 + 0.028 * up * Math.min(1, Math.abs(X) * 3.2), 0.05 + Z * (Z > 0 ? 0.215 - 0.03 * up : 0.19)];
@@ -126,7 +126,7 @@ const DRAW = {
     const cols = ['#e03131', '#1971c2', '#f08c00', '#2f9e44', '#9c36b5', '#d6336c'];
     for (let i = 0; i < 16; i++) { const x = 0.14 + (i % 4) * 0.185, z = -1.2 + (i >> 2) * 0.14, h = 0.95 + (i % 3) * 0.1, col = cols[i % 6]; c.in(x, 0.46, z, i, () => { c.as('old').tube([[0.05, 0, 0, 0.008], [0.05, h, 0, 0.008]], '#d9b071', { seg: 6, sub: 1 }).as('plastic').tube([[0, h * 0.62, 0, 0.044], [0, h + 0.12, 0, 0.044]], (u) => (u > 0.4 && u < 0.6 ? '#ffd43b' : col), { seg: 18, sub: 5, cap: 0.08 }).turn(0, 0, [[0.062, h + 0.12], [0.03, h + 0.21], [0.002, h + 0.31]], '#ffd43b', { seg: 18 }).as('old').tube([[0, h * 0.62, 0, 0.005], [-0.02, h * 0.5, 0.02, 0.004]], '#2a2320', { seg: 5, sub: 2 }); }, { pitch: Math.sin(i * 3) * 0.06, roll: Math.cos(i * 2) * 0.06 }); }
     // Fountains, ground wheels, and strings of red crackers.
-    for (let i = 0; i < 9; i++) { const x = 0.2 + (i % 3) * 0.23, z = 0.0 + Math.floor(i / 3) * 0.26; c.as('plastic').turn(x, z, [[0.09, 0.47], [0.085, 0.5], [0.018, 0.76], [0.014, 0.78]], (u, a) => (Math.sin(u * 26) > 0.1 ? cols[(i + 2) % 6] : '#ffe066'), { seg: 24 }); }
+    for (let i = 0; i < 9; i++) { const x = 0.2 + (i % 3) * 0.23, z = 0.0 + Math.floor(i / 3) * 0.26; c.as('plastic').turn(x, z, [[0.09, 0.47], [0.085, 0.5], [0.018, 0.76], [0.014, 0.78]], (u) => (Math.sin(u * 26) > 0.1 ? cols[(i + 2) % 6] : '#ffe066'), { seg: 24 }); }
     for (let i = 0; i < 4; i++) { const x = 0.24 + (i % 2) * 0.36, z = 0.95 + (i >> 1) * 0.36; c.as('plastic').tube(Array.from({ length: 40 }, (_, k) => { const a = k * 0.5, r = 0.02 + k * 0.0037; return [x + Math.cos(a) * r, 0.475, z + Math.sin(a) * r, 0.011]; }), cols[i], { seg: 7, sub: 2 }).ball(x, 0.48, z, 0.02, 0.016, 0.02, '#ffd43b', { seg: 10 }); }
     for (let k = 0; k < 46; k++) { const t = k / 45, x = -0.86 + t * 1.72, y = 0.54 - Math.sin(t * Math.PI * 2) ** 2 * 0.16; for (const s of [-1, 1]) c.as('plastic').tube([[x, y, -1.72, 0.012], [x + s * 0.012, y - 0.075, -1.725 - 0.012 * (1 + s), 0.012]], k % 6 ? '#e03131' : '#ffd43b', { seg: 7, sub: 1, cap: 0.2 }); }
   },

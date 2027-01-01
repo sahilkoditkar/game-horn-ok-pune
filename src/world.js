@@ -293,12 +293,6 @@ export class World {
   _circle(x, z, r, extra) { this.col.add({ x, z, r, ...extra }, r + 3); }
   _box(x, z, hx, hz, h) { this.col.add({ x, z, box: { x, z, hx, hz, h } }, Math.hypot(hx, hz) + 3); }
 
-  _sprite(tex, w, h) {
-    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
-    s.scale.set(w, h, 1);
-    return s;
-  }
-
   _panel(x, y, z, h, w, ht, tex, both = false) {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, ht), new THREE.MeshLambertMaterial({ map: tex, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: 0.12 }));
     m.position.set(x, y, z);

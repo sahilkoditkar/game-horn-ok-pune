@@ -132,10 +132,10 @@ export function hand(c, W, E, skin, { palm = null, grip = false, spread = 0, siz
 }
 
 /** Where the arms are: [elbow, wrist] for the left side; x is mirrored for the right. */
-export const POSE = {
+const POSE = {
   down: [[0.245, 1.105, -0.03], [0.255, 0.87, 0.055]], loose: [[0.262, 1.115, -0.045], [0.285, 0.885, 0.03]],
   wave: [[0.345, 1.45, 0.02], [0.4, 1.71, 0.05]], up: [[0.33, 1.52, 0.02], [0.3, 1.8, 0.05]], hip: [[0.355, 1.17, -0.09], [0.205, 1.0, 0.055]],
-  hold: [[0.255, 1.13, 0.0], [0.17, 1.13, 0.24]], carry: [[0.245, 1.1, -0.01], [0.15, 1.03, 0.22]], call: [[0.29, 1.17, 0.09], [0.128, 1.45, 0.075]], strap: [[0.27, 1.15, -0.02], [0.14, 1.26, 0.13]], fold: [[0.24, 1.13, 0.02], [0.03, 1.17, 0.17]],
+  hold: [[0.255, 1.13, 0.0], [0.17, 1.13, 0.24]], carry: [[0.245, 1.1, -0.01], [0.15, 1.03, 0.22]], call: [[0.29, 1.17, 0.09], [0.128, 1.45, 0.075]], strap: [[0.27, 1.15, -0.02], [0.14, 1.26, 0.13]],
 };
 /** One arm. s: 1 left, -1 right. sleeve: how far down the cloth goes, 0 to 2 (1 = elbow, 2 = wrist). */
 export function arm(c, s, o, pose, { palm, grip, spread, amp = -0.42, sleeve = o.sleeve ?? 0.72, color = o.top, r = 1, bangles = null, cuff = null, wide = 0 } = {}) {
@@ -217,7 +217,7 @@ export function dhoti(c, o, color = '#f6f1e3', edge = '#c92a2a') {
   c.swing(0.12, 0.9, 0, 0, () => c.cloth([[0.01, 0.9, 0.115], [0.015, 0.7, 0.14], [0.015, 0.47, 0.135], [0.02, 0.3, 0.115]], [[0.035, 0, 0], [0.055, 0, 0], [0.065, 0, 0], [0.07, 0, 0]], color, { fold: 0.012, folds: 5, nv: 26, edge }));
 }
 /** A sari: skirt with pleats, blouse, and the loose end over the left shoulder. col: main, border, blouse. nauvari: nine-yard, tucked between the legs. */
-export function sari(c, o, [main, gold, blouse], { pallu = 'back', dots = true, nauvari = false } = {}) {
+export function sari(c, o, [main, gold, blouse], { dots = true, nauvari = false } = {}) {
   const b = o.belly || 0, band = (y) => (y < 0.115 ? gold : (y > 0.135 && y < 0.155) || y > 1.012 ? gold : main), print = (y, a) => { const k = band(y); return k === main && dots && c.hi && Math.sin(a * 13 + Math.round(y * 16) * 1.57) * Math.sin(y * 50) > 0.8 ? tone(gold, 0.95) : k; };
   c.as('cloth').swing((p) => p[0] * 1.9 * Math.min(1, (0.98 - p[1]) / 0.5), 0.96, 0, 0, () => {
     if (!nauvari) drape(c, [[0.022, 0.222, 0.198, 0.008], [0.14, 0.212, 0.187, 0.006], [0.5, 0.196 + b * 0.2, 0.166 + b * 0.2, 0], [0.8, 0.185 + b * 0.3, 0.145 + b * 0.4, b * 0.1], [0.9, 0.174 + b * 0.35, 0.134 + b * 0.5, b * 0.3], [1.03, 0.142 + b * 0.35, 0.109 + b * 0.5, b * 0.42]], print, { seg: 84, up: 34, folds: 0.028, n: 11, front: 0.055, pow: 2 });
@@ -233,5 +233,4 @@ export function sari(c, o, [main, gold, blouse], { pallu = 'back', dots = true, 
   if (c.hi) for (let i = -3; i <= 3; i++) c.as('gold').ball(i * 0.018, 1.386 - (9 - i * i) * 0.0052, 0.098 + (9 - i * i) * 0.0022, 0.0075, 0.0075, 0.006, '#ffc83d', { seg: 6 });
   // Over the front, over the shoulder, and down the back.
   c.as('cloth').cloth([[-0.125, 1.0, 0.075 + b * 0.75], [-0.05, 1.1, 0.135 + b * 0.8], [0.025, 1.23, 0.152 + b * 0.3], [0.092, 1.36, 0.115], [0.112, 1.435, 0.02], [0.112, 1.4, -0.085], [0.108, 1.15, -0.142], [0.112, 0.8, -0.175 - b * 0.2], [0.118, 0.5, -0.19]], [[0.045, 0.1, 0.05], [0.1, 0.1, 0.0], [0.1, 0.078, -0.012], [0.082, 0.035, -0.018], [0.062, -0.012, 0], [0.07, 0, 0], [0.095, 0, 0], [0.115, 0, 0], [0.125, 0, 0]], main, { nu: 48, nv: 22, fold: 0.006, folds: 5, edge: gold });
-  if (pallu === 'head') c.cloth([[0.02, 1.79, 0.07], [0, 1.82, -0.02], [-0.0, 1.72, -0.145], [0, 1.52, -0.14], [0.02, 1.36, -0.13]], [[0.1, -0.09, -0.01], [0.125, -0.12, -0.01], [0.13, 0, 0.05], [0.13, 0, 0.05], [0.14, 0, 0.02]], main, { nu: 20, nv: 16, fold: 0.002, edge: gold, out: [0, 0.3, -1] });
 }

@@ -21,7 +21,7 @@ export class CameraRig {
   snap() { this.h = null; this.y = null; }
   kick(p) { this.shake = Math.min(1, this.shake + p); }
 
-  update(car, pose, dt, { back = false, heightAt = null, narrow = false } = {}) {
+  update(car, pose, dt, { back = false, heightAt = null } = {}) {
     this.t += dt;
     const v = car.speed, cam = this.cam;
     this.shake = Math.max(0, this.shake - dt * 2.6);
@@ -69,7 +69,7 @@ export class CameraRig {
     const look = back ? -4 : 5;
     cam.lookAt(pose.x + s * look * (back ? -1 : 1) + c * this.into, this.y + 0.92 + lift * 0.45 + slope * 3.6, pose.z + c * look * (back ? -1 : 1) - s * this.into);
     if (!back) cam.rotateZ(clamp(-car.ay * 0.0011, -0.025, 0.025));
-    this._fov((far ? 56 : 60) + clamp(v / 85, 0, 1) * 17 + clamp(car.ax, -4, 9) * 0.6 + (narrow ? -8 : 0), dt);
+    this._fov((far ? 56 : 60) + clamp(v / 85, 0, 1) * 17 + clamp(car.ax, -4, 9) * 0.6, dt);
     return cam;
   }
 

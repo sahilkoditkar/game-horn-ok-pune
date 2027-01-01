@@ -72,7 +72,7 @@ export class Clay {
    * A curved sheet: at(u, v) gives points, u and v from 0 to 1.
    * loop joins the v edges. Closed shapes turn their outside outwards by themselves; for open ones pass `out`, a direction it should face.
    */
-  sheet(nu, nv, at, color, { loop = false, out = null, glass = false, flip = false } = {}) {
+  sheet(nu, nv, at, color, { loop = false, out = null, glass = false } = {}) {
     const B = glass && this.hi ? this.glass : this.solid, P = [], C = [];
     const paint = typeof color === 'function' ? color : null, flat = paint ? null : rgb(color);
     for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) { P.push(at(i / nu, j / nv)); C.push(paint ? rgb(paint(i / nu, j / nv)) : flat); }
@@ -89,7 +89,7 @@ export class Clay {
       const p = P[id(i, j)];
       side += out ? n[0] * out[0] + n[1] * out[1] + n[2] * out[2] : n[0] * (p[0] - mid[0]) + n[1] * (p[1] - mid[1]) + n[2] * (p[2] - mid[2]);
     }
-    const s = (side < 0 ? -1 : 1) * (flip ? -1 : 1);
+    const s = side < 0 ? -1 : 1;
     // Tips, where a whole edge meets in a point, take the average of the ring next to them.
     for (const [i, k] of [[0, 1], [nu, nu - 1]]) if (N[id(i, 0)].every((v) => !v) || N[id(i, nv >> 1)].every((v) => !v)) {
       const t = [0, 0, 0];
@@ -301,7 +301,7 @@ export class Clay {
     }
     // The roof closes over towards the middle.
     const m = this.hi ? 6 : 2;
-    this.sheet(m, st.length - 1, (u, v) => { const s = st[Math.round(v * (st.length - 1))], p = at(s, y1), f = 1 - u; return [p[0] * f, y1 + crown * (1 - f * f), mid + Math.sign(p[2] - mid) * (u < 1 ? Math.abs(p[2] - mid) * (1 - u * 0.35) : Math.abs(p[2] - mid) * 0.65)]; }, roof || ((u, v) => paint(y1, 0, 'c', 0)), { loop: true, out: [0, 1, 0] });
+    this.sheet(m, st.length - 1, (u, v) => { const s = st[Math.round(v * (st.length - 1))], p = at(s, y1), f = 1 - u; return [p[0] * f, y1 + crown * (1 - f * f), mid + Math.sign(p[2] - mid) * (u < 1 ? Math.abs(p[2] - mid) * (1 - u * 0.35) : Math.abs(p[2] - mid) * 0.65)]; }, roof || (() => paint(y1, 0, 'c', 0)), { loop: true, out: [0, 1, 0] });
     // Rubber round the panes.
     if (this.mid) for (const h of holes) {
       const q = [[h.a, h.y0], [h.b, h.y0], [h.b, h.y1], [h.a, h.y1]].map(([a, y]) => { const s = h.on === 'f' ? [a, front, 'f'] : h.on === 'b' ? [a, back, 'b'] : [h.on === 'l' ? hw : -hw, a, h.on], p = at(s, y), o = 0.006; return [p[0] + (h.on === 'l' ? o : h.on === 'r' ? -o : 0), p[1], p[2] + (h.on === 'f' ? o : h.on === 'b' ? -o : 0), h.frame || 0.014]; }), k = trim.kind;
@@ -353,7 +353,6 @@ export class Clay {
     g.addGroup(0, A.idx.length, 0);
     if (B.idx.length) g.addGroup(A.idx.length, B.idx.length, 1);
     g.computeBoundingSphere();
-    g.userData.shared = true;
     return g;
   }
 }
@@ -396,7 +395,6 @@ const patch = (m, move, skin) => {
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * vSkin.z;');
   };
   m.customProgramCacheKey = () => `clay${move}${skin}`;
-  m.userData.shared = true;
   return m;
 };
 let hard = null, soft = null, shiny = null;

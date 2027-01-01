@@ -1,7 +1,7 @@
 // Sky dome, sun, ambient light and fog for each time of day.
 import * as THREE from 'three';
 
-export const SKIES = {
+const SKIES = {
   day: { top: '#2f7fd0', mid: '#79b8ea', low: '#dcebf2', ground: '#8d9a86', sun: '#fff3d8', sunI: 3.3, hemi: 1.35, elev: 46, az: 40, cloud: 0.5, cloudCol: '#ffffff', fog: 0.00036, exposure: 0.92 },
   world: { top: '#2a78c8', mid: '#74b3e4', low: '#f1e6d2', ground: '#8f9a80', sun: '#ffe9c0', sunI: 3.5, hemi: 1.25, elev: 38, az: 128, cloud: 0.46, cloudCol: '#fffaf0', fog: 0.00034, exposure: 0.92 },
   sunset: { top: '#34508f', mid: '#d98a72', low: '#ffc98a', ground: '#7a6a62', sun: '#ffb469', sunI: 3.4, hemi: 0.95, elev: 14, az: 285, cloud: 0.55, cloudCol: '#ffcfae', fog: 0.00042, exposure: 1.0 },

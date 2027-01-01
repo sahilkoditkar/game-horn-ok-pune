@@ -12,7 +12,7 @@ import { clamp } from './util.js';
  * Brake assist: looks along the road and lifts or brakes in time for the next bend.
  * dir is +1 or -1, whichever way the car follows the road.
  */
-export function brakeAssist(car, inp, path, s, dir = 1) {
+function brakeAssist(car, inp, path, s, dir = 1) {
   const v = car.vf;
   if (v < 12 || inp.handbrake) return;
   const a = car.spec.brake * G * 0.62;
@@ -118,13 +118,10 @@ export class PlayerView {
     car.pose(alpha, this.pose);
     this.model.set(car, this.pose);
     carEffects(car, this.model, this.pose, fx, 'p', dt);
-    if (car.scrape > 0) { car.scrape -= dt; if (Math.random() < 0.4) fx.particles.sparks(car.x, car.y, car.z, 2, car.vx, car.vz); }
     this.model.body.visible = this.rig.mode !== 2 || !!this.rig.orbit;
     this.rig.update(car, this.pose, dt, { back: this.input.back, ...opts });
     this.engine?.update(car);
     this.p.set(this.pose.x, this.pose.y, this.pose.z);
     this.f.set(Math.sin(this.rig.h ?? this.pose.h), 0, Math.cos(this.rig.h ?? this.pose.h));
   }
-
-  dispose() { this.sound(false); this.model.dispose(); }
 }

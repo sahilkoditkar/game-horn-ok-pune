@@ -5,12 +5,12 @@ import { Sculpt } from './sculpt.js';
 
 const flip = [[1, 1], [-1, 1], [1, -1], [-1, -1]]; // left or right, front or back
 /** A leg from hip to hoof: rows of [y, forward, thickness]. */
-function leg(c, s, f, x, z, rows, color, { hoof = '#3a3028', hoofR = 0, amp = 0.5, paw = false } = {}) {
+function leg(c, s, f, x, z, rows, color, { hoof = '#3a3028', hoofR = 0, amp = 0.5 } = {}) {
   const top = rows[0][0], knee = rows[Math.floor(rows.length / 2)][0];
   c.swing(s * f * amp, top, f > 0 ? knee : 0, z, () => {
     c.as('skin').tube(rows.map(([y, d, r, side]) => [s * x * (y > top * 0.8 ? 0.86 : 1), y, z + d, side || r, r]), color, { seg: 14, sub: 4 });
     const [y, d, r] = rows[rows.length - 1], R = hoofR || r * 1.35;
-    if (paw) c.ball(s * x, 0.022, z + d + R * 0.7, R, 0.024, R * 1.5, color, { seg: 10 }); else c.as('plastic').turn(s * x, z + d + R * 0.25, [[R * 1.08, 0], [R * 0.86, y * 0.92 + 0.012], [R * 0.4, y + 0.02]], hoof, { seg: 14 });
+    c.as('plastic').turn(s * x, z + d + R * 0.25, [[R * 1.08, 0], [R * 0.86, y * 0.92 + 0.012], [R * 0.4, y + 0.02]], hoof, { seg: 14 });
   });
 }
 const eye = (c, x, y, z, r, col = '#1a0f0a') => { for (const s of [-1, 1]) { c.as('dark').ball(s * x, y, z, r * 0.62, r, r * 1.15, col, { seg: 12 }); if (c.hi) c.as('lamp').ball(s * (x + r * 0.52), y + r * 0.35, z + r * 0.35, r * 0.2, r * 0.22, r * 0.22, '#ffffff', { seg: 6 }); } };
@@ -18,7 +18,7 @@ const eye = (c, x, y, z, r, col = '#1a0f0a') => { for (const s of [-1, 1]) { c.a
 const ear = (c, s, p, dir, w, col, inner, back = 0.35) => c.as('skin').sheet(c.seg(9, 3), c.seg(10, 4), (u, v) => { const t = Math.sin(Math.min(1, u * 1.02 + 0.08) * Math.PI) ** 0.7 * w, a = v * 2 - 1; return [s * (p[0] + dir[0] * u + a * t * 0.25), p[1] + dir[1] * u + a * t * (Math.abs(dir[0]) > Math.abs(dir[1]) ? 1 : 0.15), p[2] + dir[2] * u + a * t * (Math.abs(dir[0]) > Math.abs(dir[1]) ? 0.1 : 0.9) - (1 - a * a) * w * back]; }, (u, v) => (v > 0.22 && v < 0.78 && u < 0.85 ? inner : col), { out: [0, 0.2, 1] });
 
 /** Ox-like build, for the cow and the bullocks. */
-export function ox(c, { hide = '#f1e8d8', patch = null, horn = 0.3, tips = ['#e8590c', '#1971c2'], hump = 0.15, udder = false, garland = true, bell = true, jhool = null, amp = 0.35 } = {}) {
+export function ox(c, { hide = '#f1e8d8', patch = null, horn = 0.3, tips = ['#e8590c', '#1971c2'], hump = 0.15, udder = false, jhool = null, amp = 0.35 } = {}) {
   const shade = tone(hide, 0.86), P = (u, v) => (patch && Math.sin(u * 9.2 + 1.1) * Math.cos(v * 6.283 * 1.5 + u * 5) > 0.42 ? patch : v > 0.62 && v < 0.88 ? shade : hide);
   c.as('skin').tube([[0, 1.13, -0.8, 0.17, 0.19], [0, 1.12, -0.62, 0.27, 0.28], [0, 1.05, -0.3, 0.33, 0.35], [0, 1.02, 0.05, 0.35, 0.37], [0, 1.06, 0.36, 0.3, 0.35], [0, 1.12, 0.58, 0.22, 0.29], [0, 1.2, 0.76, 0.145, 0.22], [0, 1.31, 0.93, 0.115, 0.165]], P, { seg: 64, sub: 11 });
   // Hip bones, hump, and the loose skin under the neck.
@@ -43,8 +43,8 @@ export function ox(c, { hide = '#f1e8d8', patch = null, horn = 0.3, tips = ['#e8
   if (udder) { c.as('skin').ball(0, 0.72, -0.42, 0.13, 0.1, 0.15, '#eab8a6', { seg: 18 }); for (const [x, z] of [[-0.05, -0.47], [0.05, -0.47], [-0.05, -0.36], [0.05, -0.36]]) c.tube([[x, 0.65, z, 0.016], [x, 0.59, z, 0.011]], '#d99a88', { seg: 8, sub: 1 }); }
   c.as('skin').tube([[0, 1.28, -0.84, 0.032], [0.02, 1.2, -0.95, 0.025], [0.05, 0.85, -0.97, 0.018], [0.06, 0.62, -0.95, 0.016]], hide, { seg: 10, sub: 4 }).tube([[0.06, 0.64, -0.95, 0.02], [0.062, 0.54, -0.95, 0.045], [0.06, 0.38, -0.95, 0.006]], '#3a2a20', { seg: 12, sub: 4 });
   const neck = (a, r, drop) => [Math.cos(a) * r * 0.9, 1.2 + Math.sin(a) * r * 1.35 - drop, 0.8 - Math.sin(a) * 0.1];
-  if (garland) { c.as('cloth'); const n = c.hi ? 34 : c.mid ? 18 : 8, k = c.hi ? 1 : c.mid ? 1.5 : 2.4; for (let i = 0; i < n; i++) { const a = (i / n) * 6.283; c.ball(...neck(a, 0.215, 0.03), 0.034 * k, 0.034 * k, 0.034 * k, ['#ff922b', '#ffd43b', '#ff922b', '#fffdf4'][i % 4], { seg: 8 }); } }
-  if (bell) c.as('cloth').ring(0, 1.2, 0.83, 0.17, 0.014, '#1d57c9', { axis: 'z', seg: 26, tube: 6 }).as('gold').turn(0, 0.92, [[0.05, 0.9], [0.044, 0.93], [0.03, 0.975], [0.008, 0.99]], '#e0a030', { seg: 18 }).ball(0, 0.9, 0.92, 0.014, 0.014, 0.014, '#8a5a1f', { seg: 8 });
+  c.as('cloth'); const n = c.hi ? 34 : c.mid ? 18 : 8, k = c.hi ? 1 : c.mid ? 1.5 : 2.4; for (let i = 0; i < n; i++) { const a = (i / n) * 6.283; c.ball(...neck(a, 0.215, 0.03), 0.034 * k, 0.034 * k, 0.034 * k, ['#ff922b', '#ffd43b', '#ff922b', '#fffdf4'][i % 4], { seg: 8 }); }
+  c.as('cloth').ring(0, 1.2, 0.83, 0.17, 0.014, '#1d57c9', { axis: 'z', seg: 26, tube: 6 }).as('gold').turn(0, 0.92, [[0.05, 0.9], [0.044, 0.93], [0.03, 0.975], [0.008, 0.99]], '#e0a030', { seg: 18 }).ball(0, 0.9, 0.92, 0.014, 0.014, 0.014, '#8a5a1f', { seg: 8 });
   if (jhool) { const at = (u, v) => { const a = (v - 0.5) * 3.3, z = -0.62 + u * 0.92, r = 0.35 + 0.03 * Math.sin(u * 3.14); return [Math.sin(a) * r * 1.04, 1.045 + Math.cos(a) * (0.375 + 0.02 * Math.sin(u * 3)), z]; }; c.as('cloth').sheet(c.seg(18, 5), c.seg(30, 8), at, (u, v) => (u < 0.08 || u > 0.92 || v < 0.06 || v > 0.94 ? '#ffd43b' : Math.sin(u * 22) * Math.sin(v * 34) > 0.6 ? '#ffd43b' : jhool), { out: [0, 1, 0] }); }
 }
 export function cow(q = 1) { const c = new Clay(q); ox(c, { hide: '#f0e6d6', patch: '#b07a4d', udder: true, hump: 0.12, horn: 0.2 }); return c.geometry(); }

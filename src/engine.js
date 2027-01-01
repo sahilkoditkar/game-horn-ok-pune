@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { setAnisotropy } from './textures.js';
 import { clamp } from './util.js';
 
-export const QUALITY = {
+const QUALITY = {
   low: { pr: 1, shadow: 0, veg: 420, density: 0.5, far: 3200, particles: 220, aniso: 2 },
   medium: { pr: 1.35, shadow: 1024, veg: 700, density: 0.8, far: 4200, particles: 420, aniso: 4 },
   high: { pr: 2, shadow: 2048, veg: 1100, density: 1, far: 5200, particles: 700, aniso: 8 },
@@ -69,15 +69,4 @@ export class Engine {
       r.render(v.scene, v.camera);
     }
   }
-}
-
-/** Frees the GPU memory of a scene. Shared textures and prop geometry stay. */
-export function disposeScene(scene) {
-  scene.traverse((o) => {
-    if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose();
-    if (o.isInstancedMesh) o.dispose();
-    const ms = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
-    for (const m of ms) if (!m.userData.shared) m.dispose();
-    if (o.isLight && o.shadow?.map) o.shadow.dispose();
-  });
 }
