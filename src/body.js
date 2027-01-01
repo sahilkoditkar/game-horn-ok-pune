@@ -166,8 +166,8 @@ export function arm(c, s, o, pose, { palm, grip, spread, amp = -0.42, sleeve = o
     const P = (t) => (t <= 1 ? mix(S, E, t) : mix(E, W, t - 1)), R = (t) => (t <= 1 ? lerp(0.049, 0.039, t) : lerp(0.039, 0.0255, t - 1)) * k;
     c.as('skin').tube([[...P(0.2), R(0.2) * 0.96], [...P(0.5), R(0.5)], [...E, R(1)], [...P(1.4), R(1.4) * 1.05], [...W, R(2)]], o.skin, { seg: 14, sub: 3 });
     if (sleeve > 0) {
-      const p = [], n = sleeve > 1 ? 5 : 3;
-      for (let i = 0; i <= n; i++) { const t = (i / n) * sleeve; p.push([...P(t), R(t) + 0.0125 + wide * (t / sleeve)]); }
+      const p = [], n = sleeve > 1 ? 5 : 3, bend = Math.round(n / sleeve); // a long sleeve goes round the elbow, not past it
+      for (let i = 0; i <= n; i++) { const t = i === bend && i < n ? 1 : (i / n) * sleeve; p.push([...P(t), R(t) + 0.0125 + wide * (t / sleeve)]); }
       c.as('cloth').tube(p, cuff ? (u) => (u > 0.93 ? cuff : typeof color === 'function' ? color(1.2, 1) : color) : typeof color === 'function' ? color(1.2, 1) : color, { seg: 18, sub: 3, cap: 0.35 });
       // The seam where the sleeve meets the shoulder.
       const col = typeof color === 'function' ? color(1.35, 1.4) : color; { const R0 = R(0) + 0.0128 + wide * 0.2; c.ball(...S, R0, R0, R0, col, { seg: 20 }); }
