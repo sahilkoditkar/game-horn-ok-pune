@@ -8,7 +8,7 @@ Drive for hire around a little Pune, in your browser. Take a white cab and move 
 
 - **People OK**: the white cab, with yellow number plates and red and yellow radium down its sides. A late student wants speed, Aaji wants a smooth ride, and Mr. Kulkarni is on a call and wants both. Now and then somebody has to share with Aaji and her full pot of kadhi.
 - **Cargo OK**: the truck. Misal slops over in hard corners, the Ganpati idol hates bumps, and the firecrackers go off if you jolt them. Hens hate the horn, and marigolds blow away at speed.
-- **Roam OK**: your own car, one of five, with no jobs and no clock. It is kept apart from the other two. (Taking over a parked taxi or truck in the middle of a drive works, but is switched off: see `SWAP` in `roam.js`.)
+- **Roam OK**: your own car, one of four, with no jobs and no clock. It is kept apart from the other two. (Taking over a parked taxi or truck in the middle of a drive works, but is switched off: see `SWAP` in `roam.js`.)
 
 There are 23 kinds of passengers and 23 loads. Every shift has a board of 20 different jobs, drawn afresh: who, from where, to where, the fare, and the odd twist (in a hurry, a bad back, just ate six vada pavs). Four of them, picked at random, are yours: two in the city, one out of town (to Sinhagad, Lonavala, Jejuri, Alandi, Chakan, Saswad or the jatra), and one that wants to come back from there. Take them in any order. The last ones do not come straight back in the next shift. A card says how each one wants to be driven (go fast, no rush or go slow, the speed, the rules), and turns red while you are upsetting them.
 

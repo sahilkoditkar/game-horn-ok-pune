@@ -21,8 +21,6 @@ export const HIRE = [
 export const ROAM = [
   { id: 'zippy', name: 'City Hatch', hands: 1.1, top: 185, power: 128, grip: 1.04, brake: 1.06, aero: 0.02, mass: 1080, drift: 0.8, rally: 0.2, awd: 0.72,
     body: 'hatch', len: 3.85, wid: 1.74, wb: 2.5, wheel: 0.32, alloy: true, blurb: 'Fits into every gap in Laxmi Road.', voice: 1.1, cam: 0, paints: ['#e8590c', '#1c7ed6', '#f1f3f5', '#c2255c', '#2b8a3e'] },
-  { id: 'nawab', name: 'Old Nawab', hands: 0.85, top: 150, power: 96, grip: 0.9, brake: 1.0, aero: 0, mass: 1140, drift: 1.15, rally: 0.15, awd: 0.64,
-    body: 'sedan', len: 4.3, wid: 1.74, wb: 2.6, wheel: 0.33, blurb: 'Grandfather drove it. So will your grandchildren.', voice: 0.8, cam: 0.05, paints: ['#8fd0c4', '#f3ead2', '#7b1e2b', '#25364f', '#17191f'] },
   { id: 'ghat', name: 'Ghat 4x4', hands: 0.88, top: 165, power: 126, grip: 0.95, brake: 1.02, aero: 0, mass: 1750, drift: 0.9, rally: 0.95, awd: 0.96,
     body: 'jeep', len: 4.05, wid: 1.86, wb: 2.5, wheel: 0.4, alloy: true, blurb: 'Roads are only a suggestion.', voice: 0.7, cam: 0.5, paints: ['#5c7a3a', '#b02a1c', '#d9a441', '#2b303a', '#f1f3f5'] },
   { id: 'monsoon', name: 'Monsoon Coupe', hands: 1.2, top: 225, power: 215, grip: 1.26, brake: 1.15, aero: 0.05, mass: 1380, drift: 1.05, rally: 0, awd: 0.74,
@@ -34,8 +32,8 @@ export const ROAM = [
 export const CARS = [
   { id: 'hatch', name: 'Hatchback', top: 170, power: 95, grip: 1.05, brake: 1.0, aero: 0, mass: 1080, drift: 0.8, rally: 0.1, awd: 0.66,
     body: 'hatch', len: 3.85, wid: 1.74, wb: 2.5, wheel: 0.32, color: '#f2b632' },
-  { id: 'sedan', name: 'Old saloon', top: 140, power: 70, grip: 0.98, brake: 0.95, aero: 0, mass: 1120, drift: 1, rally: 0.1, awd: 0.62,
-    body: 'sedan', len: 4.15, wid: 1.7, wb: 2.5, wheel: 0.32, color: '#f1efe8' },
+  { id: 'sedan', name: 'Saloon', top: 140, power: 70, grip: 0.98, brake: 0.95, aero: 0, mass: 1120, drift: 1, rally: 0.1, awd: 0.62,
+    body: 'sedan', len: 4.0, wid: 1.74, wb: 2.45, wheel: 0.31, color: '#f1efe8' },
 ];
 export const CAR = Object.fromEntries([...CARS, ...ROAM, ...HIRE].map((c) => [c.id, c]));
 

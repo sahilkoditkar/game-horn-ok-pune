@@ -234,10 +234,6 @@ export class Clay {
       const c = this.hi ? 10 : 6;
       for (let i = 0; i < c; i++) { const a = (i / c) * 6.28319; this.tube([[x + side * f * 0.2, y + Math.sin(a) * r * 0.1, z + Math.cos(a) * r * 0.1, r * 0.045], [x + side * f * 0.2, y + Math.sin(a) * R * 0.95, z + Math.cos(a) * R * 0.95, r * 0.035]], rim, { seg: 6, sub: 1, cap: false }); }
       if (!this.mid) lathe([[R, 0], [0.001, 0.01]], '#50565b');
-    } else if (style === 'cap') {
-      lathe([[R, f * 0.8], [R * 0.97, f * 0.9], [R * 0.9, f * 0.84], [R * 0.82, f * 0.62]], rim);
-      this.as('chrome'); lathe([[R * 0.84, f * 0.64], [R * 0.8, f * 0.78], [R * 0.62, f * 0.92], [R * 0.36, f * 0.96], [R * 0.3, f * 1.08], [R * 0.16, f * 1.16], [0.001, f * 1.18]], '#e4e9ec');
-      this.as('metal'); lathe([[R, -f * 0.8], [R * 0.6, -f * 0.3], [0.001, -f * 0.3]], '#2a2c2f');
     } else {
       lathe([[R, f * 0.8], [R * 0.97, f * 0.88], [R * 0.9, f * 0.8], [R * 0.84, f * 0.3], [R * 0.62, f * 0.22], [R * 0.5, f * 0.5], [R * 0.3, f * 0.56], [R * 0.24, f * 0.95], [R * 0.16, f * 1.02], [0.001, f * 1.03]], (u) => (u > 0.72 ? '#8d959b' : rim));
       lathe([[R, -f * 0.8], [R * 0.6, -f * 0.3], [0.001, -f * 0.3]], '#2a2c2f');
