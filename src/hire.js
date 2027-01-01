@@ -15,7 +15,7 @@ import { CityLife } from './citylife.js';
 import { personMesh, cargoMesh } from './figures.js';
 import { setDetail } from './clay.js';
 import { lookFrom } from './troop.js';
-import { buildNext } from './shapes.js';
+import { buildNext, letGo } from './shapes.js';
 import { townNear } from './towns.js';
 import { PUNE_TRAFFIC, BED } from './vehicles.js';
 import { STOPS, STOP, TOWNS, BOARD, MINE, newShift, others, Trip, fareFor, twistOf, jobTitle, jobColor, jobWants, needs } from './jobs.js';
@@ -182,7 +182,7 @@ export class HireMode {
 
   _newShift(at = null) {
     const id = this.ride, roam = this.job === 'roam';
-    this._clear();
+    this._clear(); this.others.clear(); letGo(this.scene);
     if (!at) { this.stands?.fetch(); this.stands?.take(null); }
     if (this.car.spec.car.id !== id) { this.car.setSpec(carSpec(id)); this.view.sound(false); this.view.dress(this.color); }
     else this.view.model.setColor(this.color);
@@ -204,6 +204,7 @@ export class HireMode {
     }
     this._offer(!!at);
     this.others.start([...board.rest, ...others(trade, 9)], board.rest.length, this.car, this.job);
+    this.others.prepare(this.car, 250);
   }
 
   /** At the wheel where the vehicle stands. */
@@ -219,6 +220,7 @@ export class HireMode {
       this.traffic.hide(); this._place(q.x, q.z, q.h); this.safe = { road, s, h: q.h };
     }
     this.others.start([...others('people', 14), ...others('cargo', 10)], 24, this.car, 'people');
+    this.others.prepare(this.car, 250);
   }
 
   /** Takes everybody and everything off the street. */
@@ -517,6 +519,7 @@ export class HireMode {
     lookFrom(view.rig.cam);
     this.city.update(dt, car, { guide: this.guide, traffic: this.traffic });
     buildNext();
+    if (car.speed < 0.5 && (this.quiet = (this.quiet || 0) - dt) < 0) { this.quiet = 0.3; this.others.prepare(car); }
     view.events(fx);
     view.draw(this.acc / STEP, dt, fx, { heightAt: (x, z) => world.height(x, z) });
     this.debris.update(dt);

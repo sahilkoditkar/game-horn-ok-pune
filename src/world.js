@@ -10,6 +10,7 @@ import { hitCircle, hitBox, bounceOff } from './crash.js';
 import { ROAD_U0, ROAD_U1, brandTexture } from './textures.js';
 import { rng, fbm, lerp, smoothstep } from './util.js';
 import { TOWNS } from './jobs.js';
+import { Cache } from './shapes.js';
 import { townPlots } from './towns.js';
 
 const OFF = { city: 'grass', meadow: 'grass', forest: 'grass', desert: 'sand', alpine: 'grass', coast: 'sand' };
@@ -558,9 +559,11 @@ export function drawIcon(g, type, x, y, r, col, ink = '#17191f') {
   if (type === 'job') { g.arc(0, -s * 0.5, s * 0.42, 0, 7); g.moveTo(-s * 0.75, s * 0.95); g.quadraticCurveTo(-s * 0.7, s * 0.05, 0, s * 0.05); g.quadraticCurveTo(s * 0.7, s * 0.05, s * 0.75, s * 0.95); g.fill(); } else if (type === 'crate') { g.rect(-s * 0.8, -s * 0.7, s * 1.6, s * 1.5); g.moveTo(-s * 0.8, -s * 0.7); g.lineTo(s * 0.8, s * 0.8); g.moveTo(s * 0.8, -s * 0.7); g.lineTo(-s * 0.8, s * 0.8); g.stroke(); } else if (type === 'drop') { g.fillRect(-s * 0.62, -s, s * 0.24, s * 2); g.moveTo(-s * 0.4, -s); g.lineTo(s * 0.9, -s * 0.45); g.lineTo(-s * 0.4, s * 0.15); g.fill(); } else if (type === 'car' || type === 'taxi') { g.rect(-s, -s * 0.05, s * 2, s * 0.6); g.moveTo(-s * 0.62, 0); g.lineTo(-s * 0.36, -s * 0.6); g.lineTo(s * 0.36, -s * 0.6); g.lineTo(s * 0.62, 0); if (type === 'taxi') g.rect(-s * 0.24, -s * 0.95, s * 0.48, s * 0.24); g.fill(); g.beginPath(); for (const x of [-0.55, 0.55]) { g.moveTo(x * s, s * 0.6); g.arc(x * s, s * 0.6, s * 0.27, 0, 7); } g.fill(); } else if (type === 'truck') { g.rect(-s * 1.05, -s * 0.55, s * 1.3, s * 1.05); g.rect(s * 0.38, -s * 0.2, s * 0.66, s * 0.7); g.fill(); g.beginPath(); for (const x of [-0.55, 0.6]) { g.moveTo(x * s, s * 0.6); g.arc(x * s, s * 0.6, s * 0.28, 0, 7); } g.fill(); } else if (type === 'stop') { g.arc(0, 0, s * 0.4, 0, 7); g.fill(); }
   g.restore();
 }
-const pins = new Map();
+const pins = new Cache();
 export function pinTexture(type, col) {
-  if (pins.has(type + col)) return pins.get(type + col);
+  return pins.get(type + col, () => drawPin(type, col));
+}
+function drawPin(type, col) {
   const c = document.createElement('canvas');
   c.width = 128; c.height = 160;
   const g = c.getContext('2d');
@@ -570,6 +573,5 @@ export function pinTexture(type, col) {
   drawIcon(g, type, 64, 62, 52, col);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
-  pins.set(type + col, t);
   return t;
 }

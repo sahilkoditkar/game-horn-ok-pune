@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { Clay, clayMat, folkMat } from './clay.js';
 import { tone } from './body.js';
 import { goat } from './beasts.js';
+import { Cache } from './shapes.js';
 import { FREIGHT, LOOSE, cream } from './freight.js';
 
 const FLOWER = ['#ff922b', '#ffd43b', '#ff922b', '#fffdf4'];
@@ -189,8 +190,9 @@ function rassa(c) {
   c.as('dark').sheet(10, 54, (u, v) => { const a = v * 6.28319, r = u * 0.578; return [Math.sin(a) * r, 0.008 + 0.006 * Math.sin(a * 5 + u * 9), Math.cos(a) * r]; }, (u, v) => (Math.sin(v * 31 + u * 13) * Math.sin(u * 21) > 0.4 ? '#ff7a1a' : '#c9300c'), { loop: true, out: [0, 1, 0] });
   for (let i = 0; i < 90; i++) { const a = i * 2.399, r = 0.5 * Math.sqrt(i / 90), x = Math.cos(a) * r, z = Math.sin(a) * r, k = i % 6; if (k === 0) c.as('cloth').ball(x, 0.02, z, 0.026, 0.004, 0.018, '#37b24d', { seg: 7 }); else if (k === 1) c.as('plastic').ring(x, 0.02, z, 0.032, 0.006, '#f3c4d6', { seg: 14, tube: 5 }); else c.as('clay').tube([[x, 0.018, z, 0.009], [x + Math.cos(i) * 0.06, 0.024, z + Math.sin(i) * 0.06, 0.009]], k % 2 ? '#ffc53d' : '#e8941c', { seg: 5, sub: 1 }); }
 }
-const flock = []; const herd = (i) => (flock[i] ||= goat(i));
-const made = new Map(), get = (key, draw) => { if (!made.has(key)) { const c = new Clay(1); draw(c); made.set(key, c.geometry()); } return made.get(key); };
+const made = new Cache(), get = (key, draw) => made.get(key, () => { const c = new Clay(1); draw(c); return c.geometry(); }), herd = (i) => made.get('goat' + i, () => goat(i));
+/** Is it at hand, or would it still have to be made? That takes long enough to feel. */
+export const atHand = (kind) => made.held.has(kind);
 export function cargoMesh(kind) {
   const g = new THREE.Group(), add = (geo, mat = clayMat()) => { const m = new THREE.Mesh(geo, mat); m.castShadow = true; g.add(m); return m; };
   const draw = DRAW[kind] || FREIGHT[kind] || DRAW.crackers;

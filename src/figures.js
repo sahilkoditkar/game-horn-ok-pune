@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { Clay, LEVELS, NEAR, folkMat, showMat } from './clay.js';
 import { SKIN, tone, drape, head, hand, arm, legs, foot, shirt, belt, hips, kurta, dhoti, sari } from './body.js';
 import { horse } from './beasts.js';
-import { Shape, AHEAD, castAs } from './shapes.js';
+import { Shape, AHEAD, Cache, castAs } from './shapes.js';
 
 const pick = (l, i) => l[((i % l.length) + l.length) % l.length];
 
@@ -307,12 +307,10 @@ export function sculpt(look, i = 0, { wave = false, load = null, q = 1 } = {}) {
   (LOOKS[look] || LOOKS.shirt)(c, i, wave, load);
   return c;
 }
-const made = new Map();
+const made = new Cache();
 /** look: any of LOOKS. The same person is only made once. */
 export function person(look, i = 0, { wave = false, load = null, q = 1 } = {}) {
-  const key = [look, i, wave, load, q].join();
-  if (!made.has(key)) made.set(key, sculpt(look, i, { wave, load, q }).geometry());
-  return made.get(key);
+  return made.get([look, i, wave, load, q].join(), () => sculpt(look, i, { wave, load, q }).geometry());
 }
 const here = new THREE.Vector3(), eye = new THREE.Vector3();
 /** Swaps between finer and plainer versions as the camera comes and goes. make(q) gives the geometry; now: all of them at once. */

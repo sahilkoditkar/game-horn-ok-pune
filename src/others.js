@@ -3,6 +3,7 @@ import * as W from './worlddef.js';
 import { STOP } from './jobs.js';
 import { BED, PUNE_TRAFFIC, hireTruck } from './vehicles.js';
 import { cargoMesh } from './figures.js';
+import { atHand } from './loads.js';
 import { lerp } from './util.js';
 
 const box = (id) => PUNE_TRAFFIC.find((k) => k.box === id), SHOW = 125, HIDE = 175; // metres
@@ -99,6 +100,13 @@ export class Others {
     const m = cargoMesh(kind), s = Math.sin(stop.h), k = Math.cos(stop.h), out = 0.8, x = stop.wx + s * along + k * out, z = stop.wz + k * along - s * out;
     m.scale.setScalar(0.62); m.position.set(x, this.host.height(x, z), z); m.rotation.y = stop.h + Math.PI / 2;
     this.scene.add(m); return m;
+  }
+  /** Makes the goods the player is likely to see next, nearest first, for up to ms: for while the screen is dark or the player stands still. */
+  prepare(player, ms = 0) {
+    const t = performance.now(), l = [], put = (kind, x, z) => { const d = Math.hypot(x - player.x, z - player.z); if (kind && d < 600 && !atHand(kind)) l.push([d, kind]); };
+    for (const j of this.jobs) if (!j.job.person && (j.st === 'wait' || j.st === 'called')) put(j.job.cargo, STOP[j.job.from].x, STOP[j.job.from].z);
+    for (const c of this.cars) if (c.on && c.duty?.full) put(c.duty.j.job.cargo, c.x, c.z);
+    for (const [, kind] of l.sort((a, b) => a[0] - b[0])) { if (!atHand(kind)) cargoMesh(kind); if (performance.now() - t > ms) return; }
   }
   _pack(j) { j.folk?.forEach((m) => m.removeFromParent()); j.folk = null; }
   _load(c) { const m = (c.goods = cargoMesh(c.duty.j.job.cargo)); m.position.set(0, BED.y, BED.z); c.mesh.add(m); }

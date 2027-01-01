@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Shape, buildNext, castAs, once, plainShadows } from '../src/shapes.js';
+import { Shape, Cache, buildNext, castAs, letGo, once, plainShadows } from '../src/shapes.js';
 
 test('a shape is built once, and not before somebody needs it', () => {
   let n = 0;
@@ -40,4 +40,17 @@ test('a simpler version is used for the shadow and nowhere else', () => {
   renderer.shadowMap.render();
   assert.deepEqual(seen, ['fine', 'plain']);
   assert.equal(mesh.geometry, 'fine');
+});
+
+test('a new shift lets go of what the scene no longer uses, but not of shared numbers', () => {
+  const shape = (...attributes) => ({ attributes: Object.fromEntries(attributes.map((a, i) => ['a' + i, a])), index: null, gone: [], dispose() { this.gone.push(...Object.values(this.attributes)); } });
+  const c = new Cache(), shared = {}, own = {}, near = shape(shared), past = shape(shared, own);
+  c.get('near', () => near); c.get('past', () => past);
+  letGo({ traverse: (f) => f({ geometry: near }) });
+  assert.deepEqual(near.gone, []);
+  assert.equal(past.gone.length, 1);
+  assert.equal(past.gone[0], own);
+  assert.equal(past.attributes.a0, shared, 'it can still be drawn again');
+  assert.equal(c.held.size, 0);
+  assert.equal(c.get('near', () => assert.fail('made twice')), near);
 });
