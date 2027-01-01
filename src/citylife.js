@@ -124,7 +124,7 @@ export class CityLife {
   _herd(make, mat, places, range, near = NEAR.cars) {
     if (!places.length) return;
     const o = this.o;
-    this.herds.push({ range, troop: new Troop(this.scene, make, mat, places.length, near, { walks: near === NEAR.folk }), list: places.map(([x, y, z, h]) => { o.position.set(x, y, z); o.rotation.set(0, h, 0); o.scale.setScalar(1); o.updateMatrix(); return [x, z, o.matrix.clone()]; }) });
+    this.herds.push({ range, troop: new Troop(this.scene, make, mat, places.length, near, { walks: near === NEAR.folk, now: near !== NEAR.folk }), list: places.map(([x, y, z, h]) => { o.position.set(x, y, z); o.rotation.set(0, h, 0); o.scale.setScalar(1); o.updateMatrix(); return [x, z, o.matrix.clone()]; }) });
   }
   /** Everything that stands still but is drawn as finely as its distance asks. */
   _still(car) {
@@ -279,7 +279,7 @@ export class CityLife {
   }
   _moving(look, i, n) {
     const make = look === 'horse' ? weddingHorse : look === 'palkhi' ? palkhi : (q) => person(look, i, { q });
-    return new Troop(this.scene, make, look === 'horse' || look === 'palkhi' ? showMat() : lookMat(look), n, NEAR.folk);
+    return new Troop(this.scene, make, look === 'horse' || look === 'palkhi' ? showMat() : lookMat(look), n, NEAR.folk, { now: look === 'horse' || look === 'palkhi' });
   }
 
   /** Stretches of pavement near the player: [road, sample], city streets and towns. */
@@ -413,7 +413,7 @@ export class CityLife {
   _side(p, car) { const dx = p.x - car.x, dz = p.z - car.z; return clamp(-(dx * Math.cos(car.h) - dz * Math.sin(car.h)) / 40, -0.8, 0.8); }
 
   // --- animals and the sky ---------------------------------------------------------------------------------------------
-  _dogs() { this.dogs = [0, 1, 2].map((i) => ({ m: new Troop(this.scene, (q) => dog(i, q), folkMat(), 1, NEAR.folk), on: false, run: 0, bark: 0, t: i })); }
+  _dogs() { this.dogs = [0, 1, 2].map((i) => ({ m: new Troop(this.scene, (q) => dog(i, q), folkMat(), 1, NEAR.folk, { now: true }), on: false, run: 0, bark: 0, t: i })); }
   _dogStep(dt, car) {
     const o = this.o;
     for (const q of this.dogs) {

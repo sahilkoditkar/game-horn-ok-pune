@@ -133,7 +133,7 @@ export function buildTowns(world) {
       // Stalls along both sides, leaving room at the stop and in front of the sight.
       for (let a = -50; a <= 50; a += 6.4) { if (Math.abs(a) > 9) place.stalls.push(at(a, t.side * (hw + 4.6))); if (Math.abs(a - 4) > 25) place.stalls.push(at(a, far * (hw + 4.6))); }
       const c = at(-46, far * (hw + 9.5));
-      { const m = detailed(cart, clayMat(), NEAR.cars); m.position.set(c[0], c[1], c[2]); m.rotation.y = c[3] + 1.9; world.scene.add(m); }
+      { const m = detailed(cart, clayMat(), NEAR.cars, true); m.position.set(c[0], c[1], c[2]); m.rotation.y = c[3] + 1.9; world.scene.add(m); }
       world._box(c[0] + Math.sin(c[3] + 1.9) * 0.7, c[2] + Math.cos(c[3] + 1.9) * 0.7, 1, 2.8, c[3] + 1.9);
     }
     const m = new THREE.Mesh(b.geometry(), vertexMat());

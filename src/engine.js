@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { setAnisotropy } from './textures.js';
 import { clamp } from './util.js';
+import { plainShadows } from './shapes.js';
 
 const QUALITY = {
   low: { pr: 1, shadow: 0, veg: 420, density: 0.5, far: 3200, particles: 220, aniso: 2 },
@@ -19,6 +20,7 @@ export class Engine {
     const r = this.renderer;
     r.shadowMap.enabled = true;
     r.shadowMap.type = THREE.PCFShadowMap;
+    plainShadows(r);
     r.toneMapping = THREE.ACESFilmicToneMapping;
     r.info.autoReset = false;
     setAnisotropy(Math.min(this.q.aniso, r.capabilities.getMaxAnisotropy()));

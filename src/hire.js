@@ -15,6 +15,7 @@ import { CityLife } from './citylife.js';
 import { personMesh, cargoMesh } from './figures.js';
 import { setDetail } from './clay.js';
 import { lookFrom } from './troop.js';
+import { buildNext } from './shapes.js';
 import { townNear } from './towns.js';
 import { PUNE_TRAFFIC, BED } from './vehicles.js';
 import { STOPS, STOP, TOWNS, BOARD, MINE, newShift, others, Trip, fareFor, twistOf, jobTitle, jobColor, jobWants, needs } from './jobs.js';
@@ -149,8 +150,13 @@ export class HireMode {
     this.acc = 0; this.t = 0;
     this.region = '';
     this._newShift();
-    this.traffic.update(0, this.car, true);
+    this.traffic.update(0, this.car, true); this.traffic.moving = true;
     this.city.update(0, this.car);
+    // What stands close by is ready before the curtain goes up.
+    const eye = new THREE.Object3D(); eye.zoom = 1; eye.position.set(this.car.x, this.car.y, this.car.z); eye.updateMatrixWorld();
+    this.scene.updateMatrixWorld();
+    this.scene.traverse((o) => { if (o.isLOD) o.update(eye); });
+    buildNext(true);
   }
 
   // --- a shift -------------------------------------------------------------------------------------------
@@ -437,7 +443,9 @@ export class HireMode {
     else { const b = this._nearestRoad(goal.x, goal.z); to = b && this.graph.locate(b.road, b.s); }
     const from = here && this.graph.locate(here.road, here.s);
     const r = from && to && this.graph.route(from, to, car.h);
-    if (!r || !r.pts.length) { this.goal = null; return false; }
+    if (!r) { this.goal = null; return false; }
+    // Already at the right bit of road: straight across to it.
+    if (!r.pts.length) { const d = Math.hypot(goal.x - car.x, goal.z - car.z); Object.assign(r, { pts: [[car.x, car.y, car.z], [goal.x, this.world.height(goal.x, goal.z), goal.z]], cum: [0, d], length: d }); }
     this.guide = new RouteGuide(r);
     this.guide.name = goal.name; this.guide.place = goal;
     this.guide.update(car.x, car.z);
@@ -508,6 +516,7 @@ export class HireMode {
     if (this.eased !== this.app.engine.scale) { this.eased = this.app.engine.scale; setDetail(this.app.engine.level, this.eased); }
     lookFrom(view.rig.cam);
     this.city.update(dt, car, { guide: this.guide, traffic: this.traffic });
+    buildNext();
     view.events(fx);
     view.draw(this.acc / STEP, dt, fx, { heightAt: (x, z) => world.height(x, z) });
     this.debris.update(dt);

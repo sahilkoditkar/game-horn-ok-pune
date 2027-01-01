@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { rgb } from './geo.js';
 import { atlas, spot } from './decals.js';
+import { once } from './shapes.js';
 
 /** How far away the finer versions are used: [full, medium]. Phones pull both in. */
 export const NEAR = { folk: [15, 46], cars: [26, 80] };
@@ -350,6 +351,8 @@ export class Clay {
     if (join('limb').some(Boolean)) g.setAttribute('aLimb', new THREE.Float32BufferAttribute(join('limb'), 4));
     const idx = A.idx.concat(B.idx.map((i) => i + n));
     g.setIndex(n + B.n > 65535 ? new THREE.Uint32BufferAttribute(idx, 1) : new THREE.Uint16BufferAttribute(idx, 1));
+    for (const k in g.attributes) g.setAttribute(k, once(g.attributes[k]));
+    g.setIndex(once(g.index));
     g.addGroup(0, A.idx.length, 0);
     if (B.idx.length) g.addGroup(A.idx.length, B.idx.length, 1);
     g.computeBoundingSphere();

@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { clamp, smoothstep } from './util.js';
 import { groundDetail } from './textures.js';
+import { once } from './shapes.js';
 
 const CH = 32; // cells per chunk side
 
@@ -206,6 +207,7 @@ export function ribbon(path, cols, { from, to, lift, color }) {
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   g.setIndex(ix);
+  g.setIndex(once(g.index)); // most stretches are equally long
   g.computeBoundingSphere();
   return g;
 }

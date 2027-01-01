@@ -6,7 +6,8 @@ import { CAR } from './data.js';
 import { pinTexture } from './world.js';
 import { CarModel, bakedCar } from './carmodel.js';
 import { hireTruck } from './vehicles.js';
-import { clayMat, LEVELS, NEAR } from './clay.js';
+import { clayMat, NEAR } from './clay.js';
+import { levels } from './figures.js';
 
 /** May the player change over to one of them, and so start a shift in the middle of a drive? Off: the three ways to play stay apart, and these only belong to the street. */
 export const SWAP = false;
@@ -43,13 +44,15 @@ function spot(world, stop, car, tries = TRY) {
   return null;
 }
 
-const shapes = {};
+const shapes = new Map();
 /** A whole vehicle for looking at, in three levels of detail. */
 function parked(kind) {
-  const l = new THREE.LOD(), car = CAR[FREE[kind].car];
-  const geo = (shapes[kind] ||= LEVELS.map((q) => (kind === 'cargo' ? hireTruck(q, car.color) : bakedCar(car, car.color, q))));
-  geo.forEach((g, k) => { const m = new THREE.Mesh(g, clayMat()); m.castShadow = k < 2; l.addLevel(m, k ? NEAR.cars[k - 1] : 0); });
-  return l;
+  const car = CAR[FREE[kind].car];
+  return levels((q) => {
+    const key = kind + q;
+    if (!shapes.has(key)) shapes.set(key, kind === 'cargo' ? hireTruck(q, car.color) : bakedCar(car, car.color, q));
+    return shapes.get(key);
+  }, clayMat(), NEAR.cars, true);
 }
 
 export class Stands {

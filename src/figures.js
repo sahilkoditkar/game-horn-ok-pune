@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { Clay, LEVELS, NEAR, folkMat, showMat } from './clay.js';
 import { SKIN, tone, drape, head, hand, arm, legs, foot, shirt, belt, hips, kurta, dhoti, sari } from './body.js';
 import { horse } from './beasts.js';
+import { Shape, AHEAD, castAs } from './shapes.js';
 
 const pick = (l, i) => l[((i % l.length) + l.length) % l.length];
 
@@ -313,10 +314,27 @@ export function person(look, i = 0, { wave = false, load = null, q = 1 } = {}) {
   if (!made.has(key)) made.set(key, sculpt(look, i, { wave, load, q }).geometry());
   return made.get(key);
 }
-/** Swaps between finer and plainer versions as the camera comes and goes. make(q) gives the geometry. */
-export function levels(make, mat, near = NEAR.folk) {
-  const l = new THREE.LOD();
-  LEVELS.forEach((q, k) => { const m = new THREE.Mesh(make(q), mat); m.castShadow = k < 2; l.addLevel(m, k ? near[k - 1] : 0); });
+const here = new THREE.Vector3(), eye = new THREE.Vector3();
+/** Swaps between finer and plainer versions as the camera comes and goes. make(q) gives the geometry; now: all of them at once. */
+export function levels(make, mat, near = NEAR.folk, now = false) {
+  const l = new THREE.LOD(), shapes = LEVELS.map((q) => new Shape(() => make(q)));
+  LEVELS.forEach((q, k) => {
+    const m = new THREE.Mesh(shapes[now ? k : 2].get(), mat); m.castShadow = k < 2; l.addLevel(m, k ? near[k - 1] : 0);
+    if (k < 2) castAs(m, () => shapes[k + 1].g);
+  });
+  let full = now;
+  l.update = (camera) => {
+    if (!full) {
+      const d = here.setFromMatrixPosition(l.matrixWorld).distanceTo(eye.setFromMatrixPosition(camera.matrixWorld)) / camera.zoom;
+      for (let k = 0; k < 2; k++) {
+        const left = d - l.levels[k + 1].distance, s = shapes[k];
+        if (!s.g && left < 0 && (k === 0 || d >= l.levels[1].distance)) s.get(); else if (left < AHEAD) s.soon(left);
+        if (s.g) l.levels[k].object.geometry = s.g;
+      }
+      full = !!(shapes[0].g && shapes[1].g);
+    }
+    THREE.LOD.prototype.update.call(l, camera);
+  };
   return l;
 }
 const SHOW = new Set(['dhol', 'tasha', 'band', 'groom', 'aaji', 'shop', 'cook', 'warkari']);

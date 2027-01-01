@@ -6,6 +6,7 @@ import { plan, guess, headway, overlap, reachOf } from './ahead.js';
 import { bakedCar } from './carmodel.js';
 import { LEVELS, NEAR, clayMat } from './clay.js';
 import { CAR } from './data.js';
+import { Shape, AHEAD, castAs } from './shapes.js';
 import { rng, wrapAngle, clamp, damp, lerp } from './util.js';
 
 const COLORS = ['#c9ced1', '#f1efe8', '#3b4048', '#8c1c2b', '#2f5f8a', '#6d7f6a', '#b58a4a', '#1f2226'];
@@ -37,6 +38,7 @@ export class Traffic {
     mesh.rotation.order = 'YXZ';
     this.scene.add(mesh);
     const c = { mesh, id: this.cars.length, on: false, h: 0, x: 0, z: 0, y: 0, vx: 0, vz: 0, r: 0, spin: 0, wait: 0, ...more };
+    castAs(mesh, () => c.shape && c.fine < 2 && c.shape[c.fine + 1].g);
     this.cars.push(c);
     return c;
   }
@@ -45,8 +47,7 @@ export class Traffic {
   /** Gives a car another body, such as the same auto with somebody in it. */
   dress(c, k) {
     c.kind = k; c.halfL = k.len / 2; c.halfW = k.wid / 2; c.mass = k.mass; c.inertia = (k.mass * (k.len ** 2 + k.wid ** 2)) / 12;
-    c.shape = this.shapes[k.box] ||= LEVELS.map((q) => this.built(k, q));
-    c.mesh.geometry = c.shape[2];
+    this._shape(c, k.box, (q) => this.built(k, q));
   }
   put(c, k, edge, s, dir) {
     this.dress(c, k);
@@ -75,6 +76,12 @@ export class Traffic {
     return left < 0.9 ? 0 : Math.sqrt(4.4 * (left - 0.8)) + 0.4;
   }
 
+  /** Vehicles take long to make: whatever is on the road at the start is made in full then, and a newcomer piece by piece. */
+  _shape(c, id, make) {
+    c.shape = this.shapes[id] ||= LEVELS.map((q) => new Shape(() => make(q)));
+    if (!this.moving) for (const s of c.shape) s.get();
+    c.fine = 2; c.mesh.geometry = c.shape[2].get();
+  }
   /** Everything on wheels is made once and kept. */
   built(k, q) { return (made[k.box + q] ||= k.make(q)); }
 
@@ -84,8 +91,7 @@ export class Traffic {
     c.halfL = k.len / 2; c.halfW = k.wid / 2; c.mass = k.mass;
     c.inertia = (k.mass * (k.len ** 2 + k.wid ** 2)) / 12;
 const color = k.box ? '' : R.pick(COLORS), id = (k.box || k.id) + color;
-    c.shape = this.shapes[id] ||= LEVELS.map((q) => (k.box ? this.built(k, q) : bakedCar(CAR[k.id], color, q)));
-    c.mesh.geometry = c.shape[2];
+    this._shape(c, id, (q) => (k.box ? this.built(k, q) : bakedCar(CAR[k.id], color, q)));
   }
 
   /** Which roads are near, and how many vehicles they can hold: open country has fewer roads, but one sees further. */
@@ -216,7 +222,9 @@ const color = k.box ? '' : R.pick(COLORS), id = (k.box || k.id) + color;
       c.mesh.position.set(c.x, y + 0.02 + c.edge.road.lift, c.z);
       c.mesh.rotation.set(-Math.atan(g), c.h, 0);
       c.mesh.castShadow = dp < 85;
-      c.mesh.geometry = c.shape[dp < NEAR.cars[0] + c.halfL ? 0 : dp < NEAR.cars[1] + c.halfL ? 1 : 2];
+      c.fine = dp < NEAR.cars[0] + c.halfL ? 0 : dp < NEAR.cars[1] + c.halfL ? 1 : 2;
+      for (let k = 0; k < c.fine; k++) { const left = dp - c.halfL - NEAR.cars[k]; if (left < AHEAD) c.shape[k].soon(left); }
+      c.mesh.geometry = c.shape[c.fine].get();
     }
     return hits;
   }
