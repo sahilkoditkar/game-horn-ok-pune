@@ -150,25 +150,27 @@ class App {
     audio.music('menu');
     this.ui.main();
   }
-  /** Starts a shift. kind: people or cargo */
-  playHire(kind) {
-    if (this.world) { this.world.choose(kind); return this._backToWorld(); }
+  /** Starts a shift, or a drive. kind: people, cargo or roam; at: where, if not at a fresh corner */
+  playHire(kind, at = null) {
+    if (this.world) { this.world.choose(kind, at); return this._backToWorld(); }
     this.world = new HireMode(this);
     this.world.choose(kind);
     return this._load(this.world, 'Horn OK Pune');
   }
+  /** Back into the player's own car, where they left it. */
+  toOwn() { this.world.toOwn(); this._backToWorld(); }
   endShift(o) {
     this.world.sleep();
     this.touch.hide();
     audio.quiet();
     this.dirty = 2;
-    const other = o.kind === 'people' ? 'cargo' : 'people', clean = o.stars === o.of;
+    const c = this.world.car, here = o.own ? { x: c.x, z: c.z, h: c.h } : null, other = o.kind === 'people' ? 'cargo' : 'people', clean = o.stars === o.of;
     this.ui.results({
       title: clean ? 'Ek number!' : o.stars >= o.of * 0.6 ? 'Good shift' : o.stars ? 'Long day' : 'Savkash next time',
       sub: `${o.kind === 'people' ? 'People OK' : 'Cargo OK'} · ${o.stars} of ${o.of} stars${o.record ? ' · your best shift yet' : ''}`,
       rows: o.rows.map((r, i) => ({ pos: i + 1, color: r.color, name: `${r.title} → ${r.to}`, time: rupees(r.total), extra: r.over === 'boom' ? 'Boom!' : r.over === 'quit' ? 'Got out' : r.over ? 'Ruined' : starRow(r.stars) + (r.blame ? `<small>${r.blame}</small>` : '') })),
       money: [['Fares', rupees(o.rows.reduce((a, r) => a + r.fare, 0))], ['Tips and extras', rupees(o.rows.reduce((a, r) => a + r.total - r.fare, 0))], ['Total', rupees(o.total)], ['Best shift', rupees(o.best)], ['Done by other drivers', `${o.others[0]} of ${o.others[1]}`]],
-      buttons: [['Another shift', () => this.playHire(o.kind), true], [other === 'cargo' ? 'Try cargo' : 'Try people', () => this.playHire(other)], ['Main menu', () => this.toMenu()]],
+      buttons: [['Another shift', () => this.playHire(o.kind, here), true], o.own ? ['Back to my car', () => this.toOwn()] : [other === 'cargo' ? 'Try cargo' : 'Try people', () => this.playHire(other)], ['Main menu', () => this.toMenu()]],
       cls: clean ? 'gold' : '',
     });
     audio.chime(o.stars > 0);
@@ -207,7 +209,8 @@ class App {
     this.mode.paused(true);
     this.touch.hide();
     this.dirty = 2;
-    this.ui.pause({ resume: () => this.resume(), restart: () => this.playHire(this.world.job), restartLabel: 'Start the shift again', map: () => { this.resume(); this.openMap(); }, quit: () => this.toMenu(), quitLabel: 'Quit to menu' });
+    const w = this.world, roam = w.job === 'roam', own = !!w.stands.own;
+    this.ui.pause({ resume: () => this.resume(), restart: roam ? null : own ? () => this.toOwn() : () => this.playHire(w.job), restartLabel: own ? 'Back to my car' : 'Start the shift again', map: () => { this.resume(); this.openMap(); }, quit: () => this.toMenu(), quitLabel: 'Quit to menu' });
   }
   resume() {
     this.ui.clear();

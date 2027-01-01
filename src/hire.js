@@ -10,6 +10,7 @@ import { Particles, Skids, Debris } from './fx.js';
 import { speedOf, speedUnit, Hud } from './hud.js';
 import { Car, STEP } from './car.js';
 import { CAR, carSpec, REGIONS } from './data.js';
+import { Stands } from './roam.js';
 import { CityLife } from './citylife.js';
 import { personMesh, cargoMesh } from './figures.js';
 import { setDetail } from './clay.js';
@@ -39,10 +40,11 @@ const ROCKETS = ['#ff4b2b', '#ffc83d', '#4dabf7', '#69db7c', '#f783ac', '#fff4e0
 
 /** Money and best shifts. */
 export const book = (() => {
-  const fresh = { cash: 0, shifts: 0, recent: { people: [], cargo: [] }, best: { people: 0, cargo: 0 }, stars: { people: 0, cargo: 0 } };
+  const fresh = { car: 'zippy', paint: {}, cash: 0, shifts: 0, recent: { people: [], cargo: [] }, best: { people: 0, cargo: 0 }, stars: { people: 0, cargo: 0 } };
   let d = null;
   try { d = JSON.parse(store.get(KEY)); } catch { /* damaged: start again */ }
-  return { ...fresh, ...d, recent: { ...structuredClone(fresh.recent), ...d?.recent }, best: { ...fresh.best, ...d?.best }, stars: { ...fresh.stars, ...d?.stars }, save() { store.set(KEY, JSON.stringify({ cash: this.cash, shifts: this.shifts, recent: this.recent, best: this.best, stars: this.stars })); }, reset() { Object.assign(this, structuredClone(fresh)); this.save(); } };
+  if (!CAR[d?.car]?.own) d = { ...d, car: fresh.car };
+  return { ...fresh, ...d, recent: { ...structuredClone(fresh.recent), ...d?.recent }, best: { ...fresh.best, ...d?.best }, stars: { ...fresh.stars, ...d?.stars }, save() { store.set(KEY, JSON.stringify({ car: this.car, paint: this.paint, cash: this.cash, shifts: this.shifts, recent: this.recent, best: this.best, stars: this.stars })); }, reset() { const { car, paint } = this; Object.assign(this, structuredClone(fresh), { car, paint }); this.save(); } };
 })();
 
 /** A ring on the road with a column of light and a pin over it. */
@@ -129,6 +131,7 @@ export class HireMode {
     for (const s of this.world.build()) yield s;
     this.scene = this.world.scene;
     yield ['Waking up the city', 0.97];
+    this.stands = new Stands(this.world);
     this.city = new CityLife(this.world, { count: lv === 'low' ? 48 : lv === 'medium' ? 96 : 156 });
     this.fx = { particles: new Particles(this.scene, Math.max(q.particles, 260)), skids: new Skids(this.scene, app.touchy ? 700 : 1400) };
     this.debris = new Debris(this.scene);
@@ -141,8 +144,8 @@ export class HireMode {
       height: (x, z) => this.world.height(x, z), stand: (...a) => this._stand(...a), party: (stop, j, wave, along) => this._party(stop, j, wave, along),
     }, lv === 'low' ? [7, 3] : lv === 'medium' ? [9, 4] : [10, 6]);
     this.line = new RouteLine(this.scene);
-    this.car = new Car(carSpec(VEHICLE[this.job]));
-    this.view = new PlayerView(app, this.scene, this.car, { color: CAR[VEHICLE[this.job]].color });
+    this.car = new Car(carSpec(this.ride));
+    this.view = new PlayerView(app, this.scene, this.car, { color: this.color });
     this.acc = 0; this.t = 0; this.combo = 0; this.comboT = 0;
     this.region = '';
     this._newShift();
@@ -151,14 +154,33 @@ export class HireMode {
   }
 
   // --- a shift -------------------------------------------------------------------------------------------
-  /** Picks what to do next time the mode starts. */
-  choose(kind) { this.job = kind; if (this.world) this._newShift(); }
+  /** What the player drives, and its colour: their own car when roaming. */
+  get ride() { return VEHICLE[this.job] || book.car; }
+  get color() { const id = this.ride; return (CAR[id].own && book.paint[id]) || CAR[id].color; }
 
-  _newShift() {
-    const id = VEHICLE[this.job];
+  /** Picks what to do next time the mode starts: people, cargo or roam. at: where, if not at a corner of its own choosing */
+  choose(kind, at = null) { this.job = kind; if (this.world) this._newShift(at); }
+
+  /** Into the vehicle the player has stopped beside. */
+  swap(v) {
+    audio.ui('buy');
+    if (v.own) this.toOwn(); else {
+      this.stands.leave(this.ride, this.color, v);
+      this.stands.take(v);
+      this.choose(v.kind, v);
+    }
+    this.view.sound(true); this._hello(); this.app.fade();
+  }
+  /** Out of the taxi or the truck, and back to roaming. */
+  toOwn() { const o = this.stands.own; this.stands.fetch(); this.stands.take(null); this.choose('roam', o); }
+
+  _newShift(at = null) {
+    const id = this.ride, roam = this.job === 'roam';
     this._clear();
-    if (this.car.spec.car.id !== id) { this.car.setSpec(carSpec(id)); this.view.sound(false); this.view.dress(CAR[id].color); }
-    else this.view.model.setColor(CAR[id].color);
+    if (!at) { this.stands?.fetch(); this.stands?.take(null); }
+    if (this.car.spec.car.id !== id) { this.car.setSpec(carSpec(id)); this.view.sound(false); this.view.dress(this.color); }
+    else this.view.model.setColor(this.color);
+    if (roam) { this._roam(at); return; }
     this.graph.uturn = this.job === 'cargo' ? 280 : 150; // the truck cannot turn round in a street
     // Drawn from what has not been seen lately. Remembered at once, so that starting again brings new faces too.
     this.recent = [...book.recent[this.job]];
@@ -169,11 +191,28 @@ export class HireMode {
     this.st = this.br = this.th = 0;
     // Set off a little way before the first customer, on the left-hand side.
     const s = STOP[this.todo[0].from], p = W.ROAD[s.road].path, q = p.point(clamp(s.s - 62, 4, p.length - 4), p.hw * 0.42, {});
-    this.traffic?.hide();
-    this._place(q.x, q.z, q.h);
-    this.safe = { road: W.ROAD[s.road], s: clamp(s.s - 62, 4, p.length - 4), h: q.h };
-    this._offer();
+    if (at) this._stay(at); else {
+      this.traffic?.hide();
+      this._place(q.x, q.z, q.h);
+      this.safe = { road: W.ROAD[s.road], s: clamp(s.s - 62, 4, p.length - 4), h: q.h };
+    }
+    this._offer(!!at);
     this.others.start([...board.rest, ...others(trade, 9)], board.rest.length, this.car, this.job);
+  }
+
+  /** At the wheel where the vehicle stands. */
+  _stay(at) { this._place(at.x, at.z, at.h); const n = this._nearestRoad(at.x, at.z); this.safe = { ...n, h: at.h }; }
+  /** Nobody to pick up and no clock: the whole city to drive about in. */
+  _roam(at) {
+    this.graph.uturn = 150;
+    this.todo = []; this.done = []; this.earned = 0; this.phase = 'free'; this.fresh = true; this.recent = null;
+    this.st = this.br = this.th = 0;
+    if (at) this._stay(at); else {
+      // Somewhere with a free taxi or truck up the road.
+      const far = this.stands.list.filter((q) => q.s > 62), l = far.length ? far : this.stands.list, v = l[Math.floor(Math.random() * l.length)], road = W.ROAD[v.road], p = road.path, s = clamp(v.s - 55, 4, p.length - 4), q = p.point(s, p.hw * 0.42, {});
+      this.traffic.hide(); this._place(q.x, q.z, q.h); this.safe = { road, s, h: q.h };
+    }
+    this.others.start([...others('people', 14), ...others('cargo', 10)], 24, this.car, 'people');
   }
 
   /** Takes everybody and everything off the street. */
@@ -208,7 +247,7 @@ export class HireMode {
     return r?.pts.length ? r.length : Math.hypot(a.x - b.x, a.z - b.z) * 1.4;
   }
 
-  _offer() {
+  _offer(nearest = false) {
     this.offers = this.todo.map((j) => {
       const stop = STOP[j.from], color = jobColor(j), folk = [];
       if (j.person) folk.push(...this._party(stop, j, true));
@@ -220,7 +259,7 @@ export class HireMode {
     this.phase = 'look';
     // The nearest one first.
     this.offers.sort((a, b) => Math.hypot(a.x - this.car.x, a.z - this.car.z) - Math.hypot(b.x - this.car.x, b.z - this.car.z));
-    this.setRoute((!this.done.length && this.offers.find((o) => o.job === this.todo[0])) || this.offers[0]);
+    this.setRoute((!nearest && !this.done.length && this.offers.find((o) => o.job === this.todo[0])) || this.offers[0]);
   }
 
   _pickUp(o) {
@@ -239,7 +278,7 @@ export class HireMode {
     this.trip = new Trip(j, this.guide?.route.length ?? Math.hypot(to.x - from.x, to.z - from.z) * 1.4);
     audio.ui('buy');
     this.warn = null;
-    this.hud.banner(`${PACE[this.trip.needs.pace]}!`, jobWants(j), 3600, 'good');
+    this.hud.banner(`${PACE[this.trip.needs.pace]}!`, jobWants(j).replace(/^(No rush: |Fast! |Slowly: )/, '').replace(/^./, (q) => q.toUpperCase()), 3600, 'good');
   }
 
   /** The trip is over, well or badly. */
@@ -281,7 +320,7 @@ export class HireMode {
     book.best[this.job] = Math.max(best, this.earned); book.stars[this.job] = Math.max(book.stars[this.job], stars);
     book.save();
     this.phase = 'over';
-    this.app.endShift({ kind: this.job, rows: this.done, total: this.earned, stars, of: this.done.length * 3, others: [this.others.done, this.others.count], record: record && best > 0, best: Math.max(best, this.earned) });
+    this.app.endShift({ own: !!this.stands.own, kind: this.job, rows: this.done, total: this.earned, stars, of: this.done.length * 3, others: [this.others.done, this.others.count], record: record && best > 0, best: Math.max(best, this.earned) });
   }
 
   _boom() {
@@ -344,8 +383,19 @@ export class HireMode {
     audio.music('hire');
     this.app.showControls(true);
     this.view.rig.snap();
-    this.parked = true;
-    if (this.fresh) {
+    this._hello();
+  }
+  /** The first words of a shift, or of a drive. */
+  _hello() {
+    this.parked = true; this.ph = null; this.marks = null;
+    if (this.fresh && this.job === 'roam') {
+      const t = this.app.touch;
+      this.fresh = false; this.hint = 0;
+      this.hud.banner('Roam OK', 'No jobs, no clock. The city is yours', 4000, 'title');
+      t.top = 150; t.setCruise(45);
+      this.tip = null; this.tipT = 0; this.told = this.t + 20;
+      this.hint = 6;
+    } else if (this.fresh) {
       this.fresh = false;
       book.recent[this.job] = this.recent; book.save();
       this.hud.banner(this.job === 'people' ? 'People OK' : 'Cargo OK', `${BOARD} jobs today, ${MINE} are yours`, 4000, 'title');
@@ -369,13 +419,15 @@ export class HireMode {
   /** What the map and the minimap show. */
   get places() {
     const live = this.drop ? [this.drop] : this.offers, ids = new Set(live.map((p) => p.stop.id));
-    return [...[...STOPS, ...TOWNS].filter((s) => !ids.has(s.id)).map((s) => ({ ...s, sub: s.town ? 'Out of town' : 'Stop', color: MARK.stop, label: true, plain: true })), ...live.map((p) => ({ ...p, stop: p.stop, label: true, live: p }))];
+    const roam = this.job === 'roam', free = roam ? this.stands.places : this.stands.own ? [this.stands.place(this.stands.own)] : [];
+    if (roam) for (const f of free) ids.add(f.stop.id);
+    return [...free, ...[...STOPS, ...TOWNS].filter((s) => !ids.has(s.id)).map((s) => ({ ...s, sub: s.town ? 'Out of town' : 'Stop', color: MARK.stop, label: true, plain: true })), ...live.map((p) => ({ ...p, stop: p.stop, label: true, live: p }))];
   }
-  get mapStats() { return `<b>${rupees(book.cash)}</b> earned in all <b>${this.done.length}</b>/${MINE} trips this shift <b>${this.others.done}</b>/${this.others.count} done by other drivers`; }
+  get mapStats() { return this.job === 'roam' ? 'Stop beside a <b>free taxi</b> or a <b>free truck</b> to start work with it' : `<b>${rupees(book.cash)}</b> earned in all <b>${this.done.length}</b>/${MINE} trips this shift <b>${this.others.done}</b>/${this.others.count} done by other drivers`; }
   /** A plain stop on the map works like a pin: once there, the arrows go back to the job. */
   setRoute(target) {
     this.guide = null;
-    this.goal = target?.live || (target?.plain ? { ...target, pin: true } : target);
+    this.goal = target?.live || (target?.plain || target?.free ? { ...target, pin: true } : target);
     return !!this.goal && this._route();
   }
   _route() {
@@ -407,6 +459,7 @@ export class HireMode {
       return true;
     }
     if (name === 'enter') {
+      if (this.beside) { const v = this.beside; this.beside = null; this.hud.prompt(null); this.swap(v); return true; }
       if (this.phase !== 'look' || this.offers.length < 2) return false;
       const i = this.offers.findIndex((o) => o === this.goal);
       this.setRoute(this.offers[(i + 1) % this.offers.length]);
@@ -464,7 +517,10 @@ export class HireMode {
     if (this.guide) {
       this.guide.update(car.x, car.z);
       if (this.guide.off > 26) { if ((this.offT += dt) > 0.7) this._route(); } else this.offT = 0;
-      if (this.goal?.pin && Math.hypot(this.goal.x - car.x, this.goal.z - car.z) < 22) this.setRoute(this.drop || this.offers[0]);
+      if (this.goal?.pin) {
+        const g = this.goal, d = Math.hypot(g.x - car.x, g.z - car.z);
+        if (g.free ? d < 9 && car.speed < 4 : d < 22) { if (g.free) this.parked = true; else if (this.job === 'roam') hud.toast(`This is <b>${g.stop?.name || g.name}</b>`); this.setRoute(this.drop || this.offers[0]); }
+      }
     } else if (this.goal && (this.offT = (this.offT || 0) + dt) > 1) { this.offT = 0; const g = this.goal; if (!this._route()) this.goal = g; }
     hud.frame++;
     if (hud.frame % 6 === 0) { this.line.update(this.guide); hud.turn(this.guide); this._panel(); hud.set('cash', rupees(book.cash)); hud.set('region', this._area()); }
@@ -472,7 +528,7 @@ export class HireMode {
     if (hud.frame % 2 === 0) hud.worldMap(car, view.pose.h, this.guide, this.traffic.cars, this.marks ||= this.places);
     if (hud.frame % 20 === 0) this.marks = null;
     if (this.tip && (this.tipT -= dt) < 0) this.tip = null;
-    if (this.hint > 0 && (this.hint -= dt) <= 0) hud.toast('Slide the <b>speed lever</b>: the car holds the speed you set');
+    if (this.hint > 0 && (this.hint -= dt) <= 0) hud.toast(this.job === 'roam' ? 'Want to work? Stop beside a <b>free taxi</b> or a <b>free truck</b>' : 'Slide the <b>speed lever</b>: the car holds the speed you set');
     this._speak(dt);
   }
 
@@ -480,7 +536,7 @@ export class HireMode {
   _pullUp(i) {
     if (!this.app.touch.active || !save.settings.autoGas || this.app.input.keys.size || this.parked) return;
     const { car, goal, guide } = this;
-    if (!goal || goal.pin || !guide || guide.left > 90) return;
+    if (!goal || (goal.pin && !goal.free) || !guide || guide.left > 90) return;
     const d = Math.hypot(goal.x - car.x, goal.z - car.z), over = car.vf - Math.sqrt(2 * 3.2 * Math.max(0, d - 4)) - 1.5;
     if (over > 0) { i.throttle = 0; i.brake = Math.max(i.brake, clamp(over / 5, 0, 0.6)); }
   }
@@ -503,12 +559,14 @@ export class HireMode {
   }
 
   _job(dt) {
+    if (this.phase === 'free') { if (!this._swap()) this.hud.prompt(null); this._goodbye(dt); return; }
     const { car } = this, inside = (p) => Math.hypot(p.x - car.x, p.z - car.z) < p.r + 1;
     if (this.phase === 'look' || this.phase === 'ride') {
       if (this.trip?.over) {
         if (this.trip.over === 'boom') this._boom(); else this._finish(null);
         return;
       }
+      if (this.phase === 'look' && this._swap()) return;
       const at = this.phase === 'ride' ? (inside(this.drop) ? this.drop : null) : this.offers.find(inside);
       if (at && at !== this.ringed && car.speed < 26) this.parked = true;
       this.ringed = at;
@@ -520,13 +578,27 @@ export class HireMode {
       this.wait -= dt;
       if (this.wait > 0) return;
       this.marks = null;
-      if (this.phase === 'boom') { this.view.rig.orbit = null; this.view.rig.snap(); this.view.model.setColor(CAR[VEHICLE[this.job]].color); this._finish(null); this.wait = 1.6; return; }
+      if (this.phase === 'boom') { this.view.rig.orbit = null; this.view.rig.snap(); this.view.model.setColor(this.color); this._finish(null); this.wait = 1.6; return; }
       if (this.todo.length) { this._offer(); if (this.goal?.job?.back && Math.hypot(this.goal.x - this.car.x, this.goal.z - this.car.z) < 60) this.hud.toast(`<b>${this.goal.name}</b> wants to go back with you`); } else this._endShift();
     }
     for (const o of this.offers) { const near = Math.hypot(o.x - car.x, o.z - car.z) < 170; for (const m of o.folk) m.visible = near; }
     for (const o of this.offers) for (const m of o.folk) if (m.isMesh) m.rotation.z = Math.sin(this.t * 5 + m.position.x) * 0.07;
+    this._goodbye(dt);
+  }
+  _goodbye(dt) {
     for (const l of this.leaving) { l.t -= dt; if (l.t <= 0) l.m.removeFromParent(); }
     this.leaving = this.leaving.filter((l) => l.t > 0);
+  }
+  /** Offers the vehicle the player is passing. */
+  _swap() {
+    const n = this.stands.near(this.car, this.job === 'roam'), { input, touch } = this.app;
+    this.beside = null;
+    if (!n || this.offers.some((o) => Math.hypot(o.x - this.car.x, o.z - this.car.z) < o.r + 2)) return false;
+    const { v, d } = n, here = d < 11 && this.car.speed < 5;
+    if (!here && this.phase === 'look') return false;
+    if (here) this.beside = v;
+    this.hud.prompt(here ? `<kbd>${input.lastDevice === 'gamepad' ? 'X' : touch.active ? 'Tap' : 'Enter'}</kbd><span><b>${v.get}</b><i>${v.own ? 'Ends this shift' : `Starts ${v.mode}`}</i></span>` : `<kbd>↓</kbd><span><b>${v.name}</b><i>Stop beside it</i></span>`, () => this.action('enter'));
+    return true;
   }
 
   /** The load moves, spills and smokes. */
@@ -625,6 +697,7 @@ export class HireMode {
       this.world.update(this.app.frameDt, t, cam.position); this.world.sky.follow(this.view.p, this.view.f);
       for (const o of this.offers) o.ring.update(t, cam.position);
       this.drop?.ring.update(t, cam.position);
+      this.stands.update(t, cam.position, this.job === 'roam');
     } }];
   }
 }

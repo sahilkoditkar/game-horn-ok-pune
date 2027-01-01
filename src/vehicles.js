@@ -130,10 +130,10 @@ export function cabin(c, car, S, belt, who = 'plain') {
   c.as('plastic').sheet(8, 8, (u, v) => { const z = z0 - 0.2 + u * (D - z0 + 0.1), x = (v - 0.5) * 2 * W * 0.93; return [x, belt(z) + 0.012, z]; }, '#1b1d20', { out: [0, 1, 0] });
   c.tube([-0.93, -0.6, 0, 0.6, 0.93].map((u) => [u * W, y + 0.0, D - 0.12 - 0.17 * u * u, 0.12, 0.055]), '#23262a', { seg: 20, sub: 4, pow: 3, cap: 0.3 });
   if (!c.mid) return;
-  const fz = z0 + (z1 - z0) * 0.44, rz = z0 + 0.12;
-  c.as('cloth'); for (const s of [-1, 1]) c.box(s * W * 0.46, y - 0.1, fz - 0.19, 0.44, 0.38, 0.1, seat, { r: 0.05 }).box(s * W * 0.46, y + 0.26, fz - 0.2, 0.2, 0.14, 0.08, seat, { r: 0.04 }); c.box(0, y - 0.1, rz - 0.12, W * 1.6, 0.36, 0.12, seat, { r: 0.05 });
+  const fz = z0 + (z1 - z0) * 0.44, rz = z0 + 0.12, Y = y - (who.low || 0);
+  c.as('cloth'); for (const s of [-1, 1]) c.box(s * W * 0.46, Y - 0.1, fz - 0.19, 0.44, 0.38, 0.1, seat, { r: 0.05 }).box(s * W * 0.46, Y + 0.26, fz - 0.2, 0.2, 0.14, 0.08, seat, { r: 0.04 }); c.box(0, Y - 0.1, rz - 0.12, W * 1.6, 0.36, 0.12, seat, { r: 0.05 });
   if (who === 'taxi') { c.as('cloth'); for (const s of [-1, 1]) c.box(s * W * 0.46, y + 0.12, fz - 0.185, 0.45, 0.16, 0.112, '#f1efe8', { r: 0.05 }); }
-  const X = -W * 0.46, hip = y - 0.36; // India: the wheel is on the right
+  const X = -W * 0.46, hip = y - 0.36 - (who.low || 0); // India: the wheel is on the right
   steering(c, X, y + 0.06, D - 0.24, 0.17, -0.55);
   c.in(X, 0, fz - 0.03, 0, () => c.in(0, 0, 0, 0, () => sit(c, 0, hip, 0, who === 'taxi' ? TAXI_MAN : { skin: SKIN[3], top: '#5a7fc0', hair: 'short', ...who }, { knees: false, reach: [0.14, 0.42, Math.min(0.5, D - 0.25 - fz)] })), { s: 0.93 });
   if (who === 'taxi') {

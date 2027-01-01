@@ -1,5 +1,5 @@
 // Menus: main menu, how to play, results, pause and settings.
-import { CAR } from './data.js';
+import { CAR, ROAM } from './data.js';
 import { save } from './save.js';
 import { VEHICLE, book, rupees } from './hire.js';
 import { audio } from './audio.js';
@@ -112,18 +112,18 @@ export class UI {
   // --- main menu ---------------------------------------------------------------------------------
   main() {
     this.clear();
-    const show = (k) => this.app.showCar(VEHICLE[k], CAR[VEHICLE[k]].color);
+    const show = (k) => (VEHICLE[k] ? this.app.showCar(VEHICLE[k], CAR[VEHICLE[k]].color) : this.app.showCar(book.car, book.paint[book.car] || CAR[book.car].color));
     show('people');
-    const best = (k) => (book.best[k] ? `Best shift ${rupees(book.best[k])}` : k === 'people' ? 'Pick up and drop passengers' : 'Move loads without spilling them');
+    const best = (k) => (k === 'roam' ? 'No jobs, no clock' : book.best[k] ? `Best shift ${rupees(book.best[k])}` : k === 'people' ? 'Pick up and drop passengers' : 'Move loads without spilling them');
     const el = this.push({
       cls: 'main hire',
       focus: '[data-a=people]',
       html: () => `<div class="title"><h1><span>Horn</span><span>OK</span><span>Pune</span></h1></div>
-        <nav>${[['people', 'People OK', 'Yellow taxi'], ['cargo', 'Cargo OK', 'Painted truck']].map(([a, n, v], i) => `<button class="sign ${a}" data-a="${a}" style="--i:${i}">${LOTUS}<span><b>${n}</b><i>${v}. ${best(a)}</i></span></button>`).join('')}</nav>
+        <nav>${[['people', 'People OK', 'Yellow taxi'], ['cargo', 'Cargo OK', 'Painted truck'], ['roam', 'Roam OK', 'Your own car']].map(([a, n, v], i) => `<button class="sign ${a}" data-a="${a}" style="--i:${i}">${LOTUS}<span><b>${n}</b><i>${v}<s>. ${best(a)}</s></i></span></button>`).join('')}</nav>
         <footer><button class="btn sm" data-a="settings">Settings</button><button class="btn sm" data-a="how">How to play</button>${this.app.canFull ? '<button class="btn sm" data-a="full">Full screen</button>' : ''}</footer>
         ${book.cash ? `<p class="cap"><b>${rupees(book.cash)}</b> earned</p>` : ''}`,
       on: {
-        people: this.ok(() => this.app.playHire('people')), cargo: this.ok(() => this.app.playHire('cargo')),
+        roam: this.ok(() => this.garage()), people: this.ok(() => this.app.playHire('people')), cargo: this.ok(() => this.app.playHire('cargo')),
         settings: this.ok(() => this.settings()), how: this.ok(() => this.how()), full: () => this.app.fullscreen(true),
       },
       back: () => {},
@@ -133,10 +133,30 @@ export class UI {
     this.shown = 'people';
   }
 
+  /** Which car to roam in, and what colour. */
+  garage() {
+    const show = () => this.app.showCar(book.car, book.paint[book.car] || CAR[book.car].color);
+    show();
+    this.app.room.shiftWant = 0.2;
+    this.push({
+      cls: 'garage', focus: '[data-a=go]',
+      html: () => { const c = CAR[book.car], p = book.paint[c.id] || c.color; return `${this.head('Roam OK', 'Drive anywhere. Take a free taxi or truck when you feel like work.')}
+        <div class="cars">${ROAM.map((r) => `<button class="pick ${r.id === c.id ? 'on' : ''}" data-a="car" data-v="${r.id}">${r.name}</button>`).join('')}</div>
+        <p class="blurb">${c.blurb}</p>
+        <div class="paints">${c.paints.map((k, i) => `<button class="paint ${k === p ? 'on' : ''}" data-a="paint" data-v="${k}" style="--c:${k}" aria-label="Colour ${i + 1}"></button>`).join('')}</div>
+        <div class="row">${this.b('go', 'Drive', { hot: true })}</div>`; },
+      on: {
+        car: (v) => { book.car = v; book.save(); audio.ui('move'); show(); this.refresh(); },
+        paint: (v) => { book.paint[book.car] = v; book.save(); audio.ui('move'); show(); this.refresh(); },
+        go: this.ok(() => this.app.playHire('roam')),
+      },
+    });
+  }
+
   how() {
     const row = (k, v) => `<tr><td>${k.split(' ').map((x) => `<kbd>${x}</kbd>`).join('')}</td><td>${v}</td></tr>`;
     this.push({ cls: 'panel', html: () => `${this.head('How to play')}<div class="scroll body cols"><section><h3>The job</h3><p>Follow the arrows to a ring and stop inside it to pick up. Then drive to the red ring and stop again. Every shift has twenty jobs around the city, and four of them are yours: two in town, one out of town, and one that wants to come back from there. Autos and trucks do the others.</p><h3>People OK</h3><p>Everyone wants a different ride. The student is late, Aaji wants it gentle, Mr. Kulkarni is on a call, and Sagar is late for his own wedding. Keep their patience up for a tip.</p></section>
-      <section><h3>Cargo OK</h3><p>Hard braking, sharp corners, bumps and knocks all upset the load. Slow down before the corner, not in it. Be very kind to the firecrackers, and polite to the goats.</p><h3>Horn</h3><p>Traffic moves aside when you use it. Some passengers mind the noise.</p></section>
+      <section><h3>Cargo OK</h3><p>Hard braking, sharp corners, bumps and knocks all upset the load. Slow down before the corner, not in it. Be very kind to the firecrackers, and polite to the goats.</p><h3>Roam OK</h3><p>Pick a car and go where you like. Stop beside a free yellow taxi and you can start People OK from there; a free painted truck starts Cargo OK. Your own car waits where you left it, and is marked on the map.</p><h3>Horn</h3><p>Traffic moves aside when you use it. Some passengers mind the noise.</p></section>
       <section><h3>Keyboard</h3><table>${row('W A S D', 'Drive (or the arrow keys)')}${row('H', 'Horn')}${row('Space', 'Handbrake')}${row('M', 'Map')}${row('C', 'Change camera')}${row('R', 'Back on the road')}${row('Esc', 'Pause')}</table><h3>Phone</h3><p>Steer on the left; brake and horn are on the right. Slide the speed lever on the far right: the car holds the speed you set, and slows down for the ring. A yellow mark on the lever shows the fastest this customer likes.</p></section></div>`, on: {} });
   }
 

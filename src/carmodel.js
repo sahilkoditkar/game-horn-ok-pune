@@ -29,6 +29,27 @@ const SHAPES = {
     head: [[0.42, 0.62, 0.8, 0.66, 0.8, 0.79, 0.46, 0.7]], drl: [[0.44, 0.605, 0.8, 0.645, 0.8, 0.66, 0.44, 0.62]],
     grille: [[0, 0.57, 0.38, 0.6, 0.4, 0.69, 0, 0.67], [0, 0.25, 0.55, 0.25, 0.6, 0.42, 0, 0.44]], exhaust: 'pair',
   },
+  // A tall, square off-roader with an upright windscreen.
+  jeep: {
+    st: [[-0.5, 0.9, 0.52, 0.98], [-0.49, 0.94, 0.42, 1.1], [-0.4, 0.96, 0.38, 1.12], [-0.2, 0.96, 0.36, 1.12], [0.06, 0.96, 0.36, 1.12], [0.2, 0.95, 0.36, 1.11], [0.38, 0.93, 0.38, 1.08], [0.48, 0.9, 0.42, 1.04], [0.5, 0.86, 0.48, 0.98]],
+    fen: [0.02, 0.01], flare: [0.08, 0.08], waist: 0.02, bow: [0.05, 0.03], crown: 0.025, crease: 1.3, tall: true,
+    cab: [-0.492, -0.475, 0.035, 0.125, 1.82, 0.93, 0.85], sideGlass: [-0.455, 0.09],
+    grille: [[0, 0.68, 0.4, 0.68, 0.4, 0.96, 0, 0.96], [0, 0.48, 0.66, 0.48, 0.7, 0.6, 0, 0.6]], exhaust: 'one',
+  },
+  coupe: {
+    st: [[-0.5, 0.74, 0.4, 0.78], [-0.485, 0.86, 0.27, 0.9], [-0.4, 0.93, 0.2, 0.95], [-0.25, 0.96, 0.165, 0.94], [-0.02, 0.93, 0.155, 0.88], [0.22, 0.95, 0.155, 0.83], [0.39, 0.92, 0.165, 0.75], [0.47, 0.82, 0.19, 0.64], [0.5, 0.66, 0.26, 0.5]],
+    fen: [0.06, 0.065], flare: [0.035, 0.06], waist: 0.045, bow: [0.3, 0.16], crown: 0.035, crease: 1.0, low: 0.13,
+    cab: [-0.44, -0.17, -0.02, 0.21, 1.29, 0.76, 0.58], sideGlass: [-0.3, 0.15], spoiler: 'duck',
+    head: [[0.42, 0.55, 0.74, 0.62, 0.74, 0.74, 0.46, 0.64]], drl: [[0.42, 0.535, 0.74, 0.605, 0.74, 0.62, 0.42, 0.55]],
+    grille: [[0, 0.27, 0.36, 0.27, 0.42, 0.42, 0, 0.42], [0.5, 0.28, 0.72, 0.32, 0.72, 0.45, 0.52, 0.42]], tail: [[0.4, 0.74, 0.8, 0.76, 0.8, 0.85, 0.42, 0.82]], exhaust: 'pair',
+  },
+  gt: {
+    st: [[-0.5, 0.72, 0.4, 0.76], [-0.485, 0.86, 0.26, 0.9], [-0.4, 0.94, 0.17, 0.95], [-0.25, 0.97, 0.14, 0.94], [-0.04, 0.92, 0.13, 0.87], [0.2, 0.95, 0.13, 0.84], [0.38, 0.93, 0.14, 0.77], [0.47, 0.82, 0.16, 0.64], [0.5, 0.64, 0.22, 0.48]],
+    fen: [0.075, 0.075], flare: [0.04, 0.075], waist: 0.06, bow: [0.34, 0.2], crown: 0.04, crease: 1.1, low: 0.15,
+    cab: [-0.46, -0.21, -0.07, 0.11, 1.29, 0.74, 0.55], sideGlass: [-0.33, 0.055], spoiler: 'duck', sill: 'dark',
+    head: [[0.4, 0.55, 0.7, 0.66, 0.74, 0.8, 0.52, 0.68]], drl: [[0.4, 0.535, 0.7, 0.64, 0.7, 0.66, 0.4, 0.555]],
+    grille: [[0, 0.24, 0.5, 0.26, 0.6, 0.46, 0, 0.52]], tail: [[0.38, 0.77, 0.78, 0.74, 0.8, 0.81, 0.4, 0.82]], exhaust: 'quad',
+  },
 };
 SHAPES.sedan = SHAPES.taxi; // the same body without the roof lamp and lettering, for traffic
 
@@ -267,7 +288,7 @@ function buildBody(car, q, all = null, coat = '#ffffff') {
       for (const s of [1, -1]) for (const v of [0, 1]) { const p = []; for (let i = 0; i <= N; i++) { const e = P(i, s > 0 ? M : 0), b = Math.min(belt(e[2]), e[1]); if (e[2] > g0 - 0.03 && e[2] < g1 + 0.03 && e[1] - b > 0.13) p.push(v ? [s * (wB * W + 0.004), b + 0.004, e[2], 0.009] : [lerp(e[0], s * wB * W, 0.07) + s * 0.004, lerp(e[1], b, 0.1), e[2], 0.007]); } if (p.length > 2) c.tube(p.filter((_, i) => !(i % 3)), S.chrome ? CHROME : '#121315', { seg: 7, sub: 3 }); }
       c.as('plastic'); for (const u of [-0.62, 0.04]) c.tube([[...surf(T - 0.01, u, 0.012), 0.01], [...surf(T - 0.12, u + 0.28, 0.018), 0.007]], '#121315', { seg: 6, sub: 1 }).tube([0, 0.5, 1].map((k) => [...surf(T - 0.06 - k * 0.2, u + 0.05 + k * 0.5, 0.012), 0.008]), '#121315', { seg: 6, sub: 2 });
     }
-    if (c.hi) cabin(c, car, S, (z) => topY(0, z), car.id === 'taxi' ? 'taxi' : car.id === 'hatch' ? { skin: SKIN[3], fem: true, hair: 'open', top: '#e64980', shoulder: 0.15, glasses: '#17191f' } : { skin: SKIN[2], top: '#eef1f4', hair: 'bald', tash: 1.4, hairC: '#8f8a80' });
+    if (c.hi) cabin(c, car, S, (z) => topY(0, z), car.id === 'taxi' ? 'taxi' : car.own ? { skin: SKIN[1], top: '#f2b705', hair: 'short', glasses: '#17191f', low: S.low || 0 } : car.id === 'hatch' ? { skin: SKIN[3], fem: true, hair: 'open', top: '#e64980', shoulder: 0.15, glasses: '#17191f' } : { skin: SKIN[2], top: '#eef1f4', hair: 'bald', tash: 1.4, hairC: '#8f8a80' });
     // Mirrors.
     const mz = (z3 - 0.055) * L, mx = Math.max(wB * W, 0.9 * fw(mz / L) * W), my = topY(mx * 0.95, mz) + 0.07;
     for (const s of [-1, 1]) {
@@ -280,9 +301,35 @@ function buildBody(car, q, all = null, coat = '#ffffff') {
     if (strips.length) c.as('plastic').mesh(creased(strips, 30), CARBON);
   }
 
+  // --- an off-roader's hardware ---
+  function offroad() {
+    const zf = endZ(0, 0.8, 1), zb = endZ(0, 0.8, -1), top = S.cab[4], z0 = S.cab[1] * L, z1 = S.cab[2] * L, rw = S.cab[6] * W;
+    // Bright slots between round lamps, a winch bumper and spotlights.
+    c.as('plastic').box(0, 0.66, zf - 0.01, W * 1.72, 0.33, 0.04, DARK, { r: 0.03 });
+    body.as('paint'); for (let i = 0; i < 8; i++) body.box((i - 3.5) * 0.105, 0.69, zf + 0.018, 0.05, 0.27, 0.02, coat, { r: 0.01 });
+    for (const s of [-1, 1]) {
+      c.as('chrome').tube([[s * 0.66, 0.84, zf - 0.03, 0.115], [s * 0.66, 0.84, zf + 0.03, 0.122]], CHROME, { seg: 30, sub: 1, cap: 0.08 }); lights.as('lamp').ball(s * 0.66, 0.84, zf + 0.03, 0.102, 0.102, 0.034, HEAD, { seg: 26 });
+      c.as('lamp').ball(s * 0.66, 0.66, zf + 0.012, 0.06, 0.03, 0.022, '#ff9a1f', { seg: 16 });
+      c.as('plastic').ball(s * 0.34, 0.62, zf + 0.13, 0.085, 0.085, 0.045, DARK, { seg: 22 }); lights.as('lamp').ball(s * 0.34, 0.62, zf + 0.15, 0.07, 0.07, 0.035, HEAD, { seg: 22 });
+      // Steps, and lamps on the back corners.
+      c.as('metal').tube([[s * (W + 0.02), 0.34, wz[1] + R * 1.1, 0.032], [s * (W + 0.05), 0.33, 0, 0.034], [s * (W + 0.02), 0.34, wz[0] - R * 1.1, 0.032]], '#2b2e33', { seg: 12, sub: 5 });
+      c.as('plastic').box(s * (W * 0.84), 0.74, zb - 0.012, 0.13, 0.3, 0.05, DARK, { r: 0.015 }); tails.as('lamp').box(s * (W * 0.84), 0.86, zb - 0.032, 0.1, 0.15, 0.04, TAIL, { r: 0.015 }); c.as('lamp').box(s * (W * 0.84), 0.77, zb - 0.032, 0.1, 0.07, 0.04, '#ff9a1f', { r: 0.012 });
+    }
+    c.as('metal').box(0, 0.45, zf + 0.06, W * 1.9, 0.17, 0.16, '#2b2e33', { r: 0.03 }).box(0, 0.45, zb - 0.06, W * 1.8, 0.14, 0.12, '#2b2e33', { r: 0.03 });
+    // The spare wheel in the middle of the back door.
+    c.in(0, 0.98, zb - 0.16, Math.PI / 2, () => c.tyre(0, 0, 0, r * 0.94, 0.2, { style: 'spoke', rim: '#c3cad0', side: 1, spin: false }));
+    // A rack on the roof: bedrolls, a can of water and a rope round it all.
+    c.as('metal'); const bar = (p) => c.tube(p.map((q) => [...q, 0.016]), '#2b2e33', { seg: 9, sub: 2 }), a = z0 + 0.16, b = z1 - 0.1, h = top + 0.1;
+    for (const s of [-1, 1]) { bar([[s * rw * 0.86, h, a], [s * rw * 0.86, h, b]]); for (const z of [a, (a + b) / 2, b]) bar([[s * rw * 0.84, top - 0.03, z], [s * rw * 0.86, h, z]]); }
+    for (let k = 0; k <= 5; k++) { const z = lerp(a, b, k / 5); bar([[-rw * 0.86, h - (k % 5 ? 0.05 : 0), z], [rw * 0.86, h - (k % 5 ? 0.05 : 0), z]]); }
+    c.as('cloth'); [['#c2410c', 0.28], ['#2f6f86', 0.5]].forEach(([col, z]) => c.tube([[-0.42, h + 0.05, a + z, 0.09], [0.3, h + 0.05, a + z, 0.09]], (u, v) => (Math.sin(v * 31) > 0.6 ? '#f3ead2' : col), { seg: 24, sub: 1, cap: 0.3 }));
+    c.as('plastic').box(0.1, h - 0.03, b - 0.34, 0.5, 0.2, 0.34, '#3b5d2a', { r: 0.04 }).box(-0.36, h - 0.03, b - 0.34, 0.2, 0.28, 0.3, '#e9c46a', { r: 0.03 });
+    if (c.mid) for (const z of [0.28, 0.5]) for (const x of [-0.28, 0.16]) c.as('cloth').tube(Array.from({ length: 9 }, (_, k) => [x, h + 0.05 + Math.sin(k * 0.785) * 0.094, a + z + Math.cos(k * 0.785) * 0.094, 0.01]), '#2b2118', { seg: 6, sub: 2 });
+  }
+
   // --- faces ---
   c.as('plastic'); for (const q of S.grille || []) onFront(c, q, DARK, 0.007, 10, 4);
-  if (!S.round && c.mid) { c.as('chrome'); for (let i = 0; i < 4; i++) { const y = 0.29 + i * 0.036; for (const s of [-1, 1]) c.tube(Array.from({ length: 6 }, (_, k) => { const x = (k / 5) * 0.5; return [s * x, y, endZ(x, y, 1) + 0.014, 0.006]; }), '#8d959b', { seg: 6, sub: 2 }); } c.ball(0, 0.63, endZ(0, 0.63, 1) + 0.01, 0.055, 0.055, 0.014, CHROME, { seg: 22 }); }
+  if (!S.round && !S.tall && c.mid) { c.as('chrome'); for (let i = 0; i < 4; i++) { const y = 0.29 + i * 0.036; for (const s of [-1, 1]) c.tube(Array.from({ length: 6 }, (_, k) => { const x = (k / 5) * 0.5; return [s * x, y, endZ(x, y, 1) + 0.014, 0.006]; }), '#8d959b', { seg: 6, sub: 2 }); } c.ball(0, 0.63, endZ(0, 0.63, 1) + 0.01, 0.055, 0.055, 0.014, CHROME, { seg: 22 }); }
   for (const q of S.head || []) {
     c.as('chrome'); onFront(c, q, '#59646b', 0.008, 10, 5);
     const m = [0, 2, 4, 6].reduce((s, i) => [s[0] + q[i] / 4, s[1] + q[i + 1] / 4], [0, 0]);
@@ -293,7 +340,8 @@ function buildBody(car, q, all = null, coat = '#ffffff') {
     c.as(S.chrome ? 'chrome' : 'plastic'); onRear(c, q.map((v, i) => v + (i % 2 ? (i > 3 ? 0.014 : -0.014) : 0)), S.chrome ? CHROME : DARK, 0.006, 10, 3);
     tails.as('lamp'); onRear(tails, q, TAIL, 0.014, 10, 3);
   }
-  if (!S.round) for (const s of [-1, 1]) {
+  if (S.tall) offroad();
+  if (!S.round && !S.tail && !S.tall) for (const s of [-1, 1]) {
     // Tall lamps on the corners, red over amber over white.
     const x = 0.7, z = endZ(x, 0.84, -1); c.as('plastic').ball(s * x, 0.85, z + 0.02, 0.09, 0.16, 0.05, DARK, { seg: 24 });
     tails.as('lamp').ball(s * x, 0.9, z + 0.006, 0.075, 0.095, 0.05, TAIL, { seg: 24 }); c.as('lamp').ball(s * x, 0.785, z + 0.006, 0.066, 0.036, 0.048, '#ff9a1f', { seg: 18 }).ball(s * x, 0.73, z + 0.012, 0.05, 0.03, 0.042, '#f1f3f5', { seg: 18 });
@@ -316,7 +364,7 @@ function buildBody(car, q, all = null, coat = '#ffffff') {
   }
   const bumper = (dir, y, xm) => { const p = (o, h) => Array.from({ length: 15 }, (_, i) => { const x = (i / 7 - 1) * xm; return [x, y + o, endZ(x, y, dir) + dir * 0.045, 0.026, h]; }); c.as('chrome').tube(p(0, 0.05), CHROME, { seg: 16, sub: 2 }); for (const s of [-1, 1]) { const x = s * xm * 0.5, z = endZ(x, y, dir) + dir * 0.075; c.tube([[x, y - 0.07, z, 0.026], [x, y, z, 0.03], [x, y + 0.075, z, 0.022]], CHROME, { seg: 14, sub: 3 }); } };
   if (S.chrome) { bumper(1, 0.36, fw(0.48) * W * 0.97); bumper(-1, 0.42, fw(-0.48) * W * 0.97); }
-  if (car.id !== 'taxi') { const n = car.id === 'hatch' ? 'mh14' : 'mh12b', y = S.round ? 0.44 : 0.47; c.art(n, 0, y, endZ(0, y, 1) + (S.round ? 0.07 : 0.02), 0.44, 0.107, 0).art(n, 0, 0.56, endZ(0, 0.56, -1) - 0.02, 0.44, 0.107, Math.PI); }
+  if (car.id !== 'taxi') { const n = car.body === 'hatch' ? 'mh14' : 'mh12b', y = S.tall ? 0.48 : S.round ? 0.44 : 0.47; c.art(n, 0, y, S.tall ? endZ(0, 0.8, 1) + 0.148 : endZ(0, y, 1) + (S.round ? 0.07 : 0.02), 0.44, 0.107, 0).art(n, S.tall ? -0.42 : 0, S.tall ? 0.48 : 0.56, S.tall ? endZ(0, 0.8, -1) - 0.127 : endZ(0, 0.56, -1) - 0.02, 0.44, 0.107, Math.PI); }
 
   // --- shut lines, handles, sills ---
   const line = (q) => c.mid && onSide(c.as('rubber'), q, '#0e0f11', 0.003, 1, 8);
@@ -337,12 +385,13 @@ function buildBody(car, q, all = null, coat = '#ffffff') {
   // --- hardware ---
   const yRear = fb(-0.485), tw = fw(-0.48) * W;
   if (!S.chrome) onRear(c.as('plastic'), [0, yRear + 0.02, tw * 0.8, yRear + 0.02, tw * 0.8, yRear + 0.13, 0, yRear + 0.13], CARBON, 0.01, 10, 2);
-  const ex = { pair: [[0.5, 0.045]], one: [[0.42, 0.055]] }[S.exhaust];
+  const ex = { pair: [[0.5, 0.045]], quad: [[0.46, 0.04], [0.57, 0.04]], one: [[0.42, 0.055]] }[S.exhaust];
   const exY = yRear - 0.015;
   for (const [x, rad] of ex) for (const s of S.exhaust === 'one' ? [1] : [-1, 1]) { const z = endZ(x, Math.max(exY, yRear + 0.04), -1); c.as('chrome').tube([[s * x, exY, z + 0.2, rad], [s * x, exY, z - 0.05, rad]], '#c2c8cc', { seg: 18, sub: 1, cap: 0.05 }).as('plastic').ball(s * x, exY, z - 0.05, rad * 0.82, rad * 0.82, 0.004, DARK, { seg: 14 }); }
+  if (S.spoiler === 'duck') body.as('paint').tube(Array.from({ length: 13 }, (_, i) => { const x = (i / 6 - 1) * tw * 0.86, z = -0.476 * L; return [x, topY(x, z) + 0.022, z + bow(z, Math.abs(x) / tw) + 0.02, 0.075, 0.03]; }), coat, { seg: 16, sub: 2 });
   if (S.spoiler === 'roof') body.as('paint').box(0, S.cab[4] - 0.03, S.cab[1] * L - 0.06, S.cab[6] * W * 1.84, 0.035, 0.24, coat, { r: 0.018 });
   if (car.id === 'taxi') dressTaxi(c, car, (y, z) => sideX(y, z));
-  const wheel = (k, w, side, spin, x = 0, z = 0) => k.tyre(x, spin ? r : 0, z, r, w, { style: S.chrome ? 'cap' : 'steel', rim: S.chrome ? '#e8dfc8' : '#c3cad0', side, spin });
+  const wheel = (k, w, side, spin, x = 0, z = 0) => k.tyre(x, spin ? r : 0, z, r, w, { style: S.chrome ? 'cap' : car.alloy ? 'spoke' : 'steel', rim: S.chrome ? '#e8dfc8' : '#c3cad0', side, spin });
   return { body, extra: c, lights, tails, wz, r, outer: [outer, outerR], decals: [], wheel: (w, side) => wheel(new Clay(q), w, side, false), roll: (w, side, x, z) => wheel(c, w, side, true, x, z) };
 }
 

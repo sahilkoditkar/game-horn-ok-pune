@@ -8,8 +8,9 @@ Drive for hire around a little Pune, in your browser. Take a yellow taxi and mov
 
 - **People OK**: the yellow taxi. A late student wants speed, Aaji wants a smooth ride, and Mr. Kulkarni is on a call and wants both. Now and then somebody has to share with Aaji and her full pot of kadhi.
 - **Cargo OK**: the truck. Misal slops over in hard corners, the Ganpati idol hates bumps, and the firecrackers go off if you jolt them. Hens hate the horn, and marigolds blow away at speed.
+- **Roam OK**: your own car, one of five, with no jobs and no clock. Stop beside a free yellow taxi or painted truck to take it over and start a shift from there; your car waits where you left it.
 
-There are 23 kinds of passengers and 23 loads. Every shift has a board of 20 different jobs, drawn afresh: who, from where, to where, the fare, and the odd twist (in a hurry, a bad back, just ate six vada pavs). Four of them, picked at random, are yours: two in the city, one out of town (to Sinhagad, Lonavala, Jejuri, Alandi, Chakan, Saswad or the jatra), and one that wants to come back from there. Take them in any order. The last ones do not come straight back in the next shift.
+There are 23 kinds of passengers and 23 loads. Every shift has a board of 20 different jobs, drawn afresh: who, from where, to where, the fare, and the odd twist (in a hurry, a bad back, just ate six vada pavs). Four of them, picked at random, are yours: two in the city, one out of town (to Sinhagad, Lonavala, Jejuri, Alandi, Chakan, Saswad or the jatra), and one that wants to come back from there. Take them in any order. The last ones do not come straight back in the next shift. A card says how each one wants to be driven (go fast, no rush or go slow, the speed, the rules), and turns red while you are upsetting them.
 
 The other 16 jobs really happen. Autos and trucks drive to those customers, pick them up, take them along the roads to where they are going and drop them off, and the shift report says how many they managed.
 
@@ -58,6 +59,7 @@ The island is Pune district at 1:32. Its coast is the district's border, the riv
 |---|---|
 | `main.js`, `ui.js`, `hud.js`, `map.js` | App shell, menus, driving display, map screen |
 | `folk.js`, `jobs.js`, `hire.js` | Passengers and loads with their lines; places, drawing and scoring; the shift itself |
+| `roam.js` | Free taxis and trucks by the road, and your own car |
 | `car.js`, `crash.js`, `traffic.js`, `others.js`, `nav.js` | Driving model, collisions, traffic, the drivers who do the other jobs, GPS |
 | `worlddef.js`, `pune.js`, `world.js`, `towns.js` | The island: layout, map data, scene, places out of town |
 | `citylife.js`, `figures.js`, `beasts.js`, `loads.js`, `freight.js`, `vehicles.js` | Street life; people; animals; cargo; everything with wheels |
