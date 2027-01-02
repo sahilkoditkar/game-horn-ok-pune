@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Car, SURFACE, hands } from '../src/car.js';
+import { Car, SURFACE } from '../src/car.js';
 import { carSpec, CARS, HIRE } from '../src/data.js';
 import { collideCars } from '../src/crash.js';
 
@@ -25,9 +25,9 @@ test('steering right turns right, and full lock at speed runs wide', () => {
   run(slow, 1, flat(), { steer: 1, throttle: 0.3 });
   assert.ok(slow.x < -1, 'right is -x when facing +z');
   run(fast, 1, flat(), { steer: 1, throttle: 0.3 });
-  assert.ok(fast.under > 0.2, 'understeer');
-  assert.ok(Math.abs(fast.slip) < 0.12, 'still in grip');
-  assert.ok(Math.abs(fast.r) < Math.abs(slow.r));
+  const radius = (c) => c.speed / Math.abs(c.r);
+  assert.ok(radius(fast) > 5 * radius(slow), `bends of ${radius(slow).toFixed(0)} and ${radius(fast).toFixed(0)} m`);
+  assert.ok(Math.abs(fast.slip) < 0.3, `not sideways: ${fast.slip}`);
 });
 
 test('handbrake starts a drift, throttle and steering hold it, letting go straightens the car', () => {
@@ -85,7 +85,7 @@ test('a drop lands with an event and settles on the springs', () => {
   assert.ok(Math.abs(c.y) < 0.02 && c.gap === 0);
 });
 
-test('the handbrake slows the car under power, a deep drift scrubs speed, opposite lock ends it gently', () => {
+test('the handbrake slows the car under power, a deep drift gains less than driving straight, opposite lock swings the tail across and letting go ends it', () => {
   const env = { ground: (x, z, c, o) => Object.assign(o, { y: 0, gx: 0, gz: 0, type: 'asphalt' }) };
   const run = (c, s, inp, f) => { Object.assign(c.input, { steer: 0, throttle: 0, brake: 0, handbrake: false }, inp); for (let i = 0; i < s * 120; i++) { c.step(1 / 120, env); f?.(c); } };
   for (const id of ['taxi', 'hatch', 'sedan']) {
@@ -98,18 +98,21 @@ test('the handbrake slows the car under power, a deep drift scrubs speed, opposi
     run(b, 0.45, { throttle: 1, handbrake: true, steer: -1 });
     const v = b.speed;
     run(b, 2.5, { throttle: 1, steer: -1 });
-    assert.ok(b.slip > 0.25 && b.speed < v + 3, `${id}: slip ${b.slip}, ${v} to ${b.speed}`);
+    const c = new Car(carSpec(id)); c.place(0, 0, 0, 0, v); run(c, 2.5, { throttle: 1 });
+    assert.ok(b.slip > 0.25 && b.speed < c.speed - 2, `${id}: slip ${b.slip}, ${v} to ${b.speed}, straight ${c.speed}`);
     let other = 0;
     run(b, 1.2, { throttle: 1, steer: 1 }, (c) => { other = Math.min(other, c.slip); });
-    assert.ok(Math.abs(b.slip) < 0.14 && other > -0.2, `${id}: ends at ${b.slip}, swung to ${other}`);
+    assert.ok(other < -0.1 && other > -0.75, `${id}: swung to ${other}`);
+    run(b, 1.6, { throttle: 0.5 });
+    assert.ok(Math.abs(b.slip) < 0.08, `${id}: ends at ${b.slip}`);
   }
 });
 
 test('one key: holding the brake stops the car and then backs it up, the throttle turns that round', () => {
-  for (const [id, stop, metres] of [['taxi', 1.15, 8.5], ['truck', 1.45, 10.5], ['zippy', 1.1, 8], ['deccan', 1, 7.5]]) {
+  for (const [id, stop, metres] of [['taxi', 1.3, 9.8], ['truck', 1.6, 11.8], ['zippy', 1.25, 9.2], ['deccan', 1.1, 8.4]]) {
     const drive = (c, inp, done) => {
       let t = 0;
-      for (; t < 6 && !done(c); t += DT * 2) { Object.assign(c.input, { throttle: 0, brake: 0, steer: 0, handbrake: false }, inp); hands(c, DT * 2); c.step(DT, flat()); c.step(DT, flat()); }
+      for (; t < 6 && !done(c); t += DT * 2) { Object.assign(c.input, { throttle: 0, brake: 0, steer: 0, handbrake: false }, inp); c.step(DT, flat()); c.step(DT, flat()); }
       return t;
     };
     const c = make(id, 50 / 3.6);
@@ -121,7 +124,7 @@ test('one key: holding the brake stops the car and then backs it up, the throttl
     // Letting go of the brake never makes the car creep backwards.
     const d = make(id, 8);
     drive(d, { brake: 1 }, (q) => q.vf < 0.15); const at = d.z;
-    for (let i = 0; i < 120; i++) { Object.assign(d.input, { throttle: 0, brake: 0 }); hands(d, DT); d.step(DT, flat()); }
+    for (let i = 0; i < 120; i++) { Object.assign(d.input, { throttle: 0, brake: 0 }); d.step(DT, flat()); }
     assert.ok(d.z > at - 0.05 && Math.abs(d.vf) < 0.05, `${id} stands still`);
   }
 });

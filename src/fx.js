@@ -180,14 +180,14 @@ export function carEffects(car, model, pose, fx, key, dt) {
   const loose = LOOSE.has(car.surface);
   const splash = car.surface === 'water';
   const slip = splash ? 0 : Math.abs(car.slip) * (v > 5 ? 1 : 0);
-  const launch = car.input.throttle > 0.8 && car.vf < 9 && car.vf > 0.5 && !loose ? 0.6 : 0;
-  const lock = car.input.brake > 0.92 && v > 12 ? 0.3 : 0;
-  const mark = onGround ? Math.max(slip > 0.13 ? Math.min(1, (slip - 0.1) * 2.4) : 0, car.under * 0.45, launch, lock) : 0;
+  const launch = car.thr > 0.8 && car.vf < 9 && car.vf > 0.5 && !loose ? 0.6 : 0;
+  const lock = car.brk > 0.92 && v > 12 ? 0.3 : 0;
+  const mark = onGround ? Math.max(slip > 0.13 ? Math.min(1, (slip - 0.1) * 2.4) : 0, launch, lock) : 0;
   const s = Math.sin(pose.h), c = Math.cos(pose.h), p = model.parts;
   for (let i = 0; i < 4; i++) {
     const w = model.wheels[i].position, x = pose.x + c * w.x + s * w.z, z = pose.z - s * w.x + c * w.z;
     const y = pose.y + (car.wy ? car.wy[i] : 0) + car.nx * (x - pose.x) + car.nz * (z - pose.z);
-    const rear = i > 1, m = rear ? mark : Math.max(car.under * 0.5, lock, slip > 0.3 ? 0.3 : 0) * (onGround ? 1 : 0);
+    const rear = i > 1, m = rear ? mark : Math.max(lock, slip > 0.3 ? 0.3 : 0) * (onGround ? 1 : 0);
     if (splash) {
       skids.mark(key + i, x, y, z, pose.h, 0, p.tw);
       if (onGround && v > 2 && Math.random() < dt * Math.min(70, v * 6)) particles.dust(x, y + 0.35, z, car.vx * 1.1, car.vz * 1.1, DUST.water, Math.min(1.1, v / 11));

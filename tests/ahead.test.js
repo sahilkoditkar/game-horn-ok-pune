@@ -1,30 +1,29 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { plan, guess, headway, overlap } from '../src/ahead.js';
-import { Car, hands } from '../src/car.js';
+import { Car } from '../src/car.js';
 import { carSpec } from '../src/data.js';
 
 // Straight lanes on an open field: every driver follows the line it starts on.
-const traffic = (player) => ({ me: guess({}, player), _lane: (c, d) => { const s = Math.sin(c.h0), k = Math.cos(c.h0), at = (c.x - c.x0) * s + (c.z - c.z0) * k + d; return { x: c.x0 + s * at + k * c.shift, z: c.z0 + k * at - s * c.shift }; } });
+const traffic = (player) => ({ me: guess({}, player), clock: 0, at: (c, d, side, o) => { const s = Math.sin(c.h0), k = Math.cos(c.h0), at = c.u + d; return Object.assign(o, { x: c.x0 + s * at + k * side, z: c.z0 + k * at - s * side, h: c.h0, k: 0 }); } });
 let ids = 0;
-const driver = (x, z, h, v, more) => ({ id: ids++, x, z, h, x0: x, z0: z, h0: h, v, halfL: 2, halfW: 0.85, mass: 1100, shift: 0, aim: 0, stop: 0, yield: 0, edge: {}, ...more });
+const driver = (x, z, h, v, more) => ({ id: ids++, x, z, h, x0: x, z0: z, h0: h, v, u: 0, a: 0, pull: 3.4, halfL: 2, halfW: 0.85, mass: 1100, shift: 0, aim: 0, side: 0, ex: 0, ez: 0, stop: 0, yield: 0, edge: {}, ...more });
 const player = (x, z, h, v) => { const c = new Car(carSpec('taxi')); c.place(x, 0, z, h, v); return c; };
 /** Lets everybody drive for a while. Returns how deep two of them ever were in each other. */
 function drive(cars, me, seconds, top = 12) {
-  const t = traffic(me);
+  const t = traffic(me), o = {};
   let deep = 0;
   for (let n = 0; n < seconds * 30; n++) {
-    me.x += me.vx / 30; me.z += me.vz / 30;
+    t.clock += 1 / 30; me.x += me.vx / 30; me.z += me.vz / 30;
     guess(t.me, me);
     const all = [t.me, ...cars.filter((c) => c.way)];
     for (const c of cars) {
-      if (n % 3 === 0) plan(t, c, all, top);
-      c.shift += (c.aim - c.shift) * 0.1;
-      c.v += Math.max(-9.5 / 30, Math.min(3.2 / 30, Math.min(top, c.room) - c.v));
+      if (n % 3 === 0) plan(t, c, all, c.pull * (1 - (c.v / top) ** 3));
+      c.a += (Math.max(-9.5, c.acc) - c.a) * 0.4;
+      c.v = Math.max(0, c.v + c.a / 30); c.u += c.v / 30;
+      c.shift += (c.aim - c.shift) * 0.07 * Math.min(1, c.v / 4);
       c.stop = c.v < 0.6 ? c.stop + 1 / 30 : 0;
-      const q = t._lane(c, 6), want = Math.atan2(q.x - c.x, q.z - c.z);
-      c.h += Math.max(-0.06, Math.min(0.06, want - c.h)) * (c.v > 0.3 ? 1 : 0);
-      c.x += (Math.sin(c.h) * c.v) / 30; c.z += (Math.cos(c.h) * c.v) / 30;
+      const q = t.at(c, 0, c.shift, o); c.x = q.x; c.z = q.z;
     }
     for (const a of cars) { deep = Math.max(deep, overlap(a, me)); for (const b of cars) if (a !== b) deep = Math.max(deep, overlap(a, b)); }
   }
@@ -63,6 +62,6 @@ test('the player is slowed down behind somebody, but not by somebody in the next
 
 test('a tap on the steering is a small correction, holding it turns in fully', () => {
   const env = { ground: (x, z, c, o) => Object.assign(o, { y: 0, type: 'asphalt', gx: 0, gz: 0 }) }, DT = 1 / 120;
-  const go = (id, hold) => { const c = player(0, 0, 0, 14); c.setSpec(carSpec(id)); for (let t = 0; t < 1; t += DT) { Object.assign(c.input, { steer: t < hold ? 1 : 0, throttle: 0.25, brake: 0 }); hands(c, DT); c.step(DT, env); } return Math.abs(c.h); };
-  for (const id of ['taxi', 'truck', 'zippy']) assert.ok(go(id, 0.15) < 0.06 && go(id, 1) > 0.25, `${id}: tap ${go(id, 0.15)}, held ${go(id, 1)}`);
+  const go = (id, hold) => { const c = player(0, 0, 0, 14); c.setSpec(carSpec(id)); for (let t = 0; t < 1; t += DT) { Object.assign(c.input, { steer: t < hold ? 1 : 0, throttle: 0.25, brake: 0 }); c.step(DT, env); } return Math.abs(c.h); };
+  for (const id of ['taxi', 'truck', 'zippy']) assert.ok(go(id, 0.15) < 0.08 && go(id, 1) > 0.25, `${id}: tap ${go(id, 0.15)}, held ${go(id, 1)}`);
 });

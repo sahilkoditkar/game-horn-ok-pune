@@ -1,23 +1,20 @@
-// Car physics, seen from above: two axles whose tyres push sideways in proportion to how far they are
-// dragged off their rolling direction, up to a limit. Weight moves between the axles under power and
-// braking, so the car turns in on the brakes and pushes wide on the throttle.
-// `slide` (0 = grip, 1 = drifting) blends in a drift controller: steering and throttle set how far the
-// tail hangs out, letting go straightens it.
+// Car physics, seen from above. Steering sets how tightly the way ahead curves, never tighter than the tyres can hold,
+// and the body follows that curve on a spring of its own: the tail sways out in a bend under power, swings back by itself
+// and gives a push as it straightens. There is no switch between gripping and drifting. Everything a driver does passes
+// through a spring as well, so nothing starts or ends with a jolt.
 // The body rides on four springs. It squats, dives, leans, floats over crests and can leave the ground.
-import { clamp, clamp01, lerp, approach, wrapAngle, damp, smoothstep } from './util.js';
+import { clamp, clamp01, lerp, wrapAngle, damp, smoothstep } from './util.js';
 
 export const G = 9.81;
 export const STEP = 1 / 120; // seconds per physics step
 const FALL = 15; // a little heavier than real life so jumps feel planted
-const MAX_LOCK = 0.62;
+const MAX_LOCK = 0.6;
 export const BITE = 1.36; // brakes stronger than real life: traffic leaves little room
-const PEAK_F = 0.115, PEAK_R = 0.1; // slip angle, in radians, at which each axle grips hardest
+export const PULL = 1.2; // and so is the push in the back
 const SPRING = 150, DAMP = 13.5; // ride: about 2 Hz, settles after one bounce
 const SAG = FALL / SPRING; // how far the body can rise before the wheels hang free
 const TRAVEL = 0.1; // how far it can sink before the bump stops
 
-/** Share of the grip a tyre gives at x times its best slip angle. */
-const tyre = (x) => { const a = Math.abs(x); return Math.sign(x) * (a < 1 ? a * (1.5 - 0.5 * a * a) : 1 - 0.12 * Math.min(1, (a - 1) / 2)); };
 /** Small bumps, felt through the springs. */
 const bumps = (x, z) => Math.sin(x * 1.9 + z * 0.7) * 0.5 + Math.sin(z * 2.7 - x * 1.1) * 0.35 + Math.sin(x * 4.1 + z * 3.3) * 0.15;
 // How much each kind of car moves on its springs.
@@ -36,20 +33,27 @@ export const SURFACE = {
   water: { grip: 0.62, speed: 0.24, loose: 0.2, dust: 0, rumble: 0.5, rough: 0.012 },
 };
 
-/**
- * A driver's hands and feet: a tap is a small correction, holding on turns in or stops in earnest. Heavy vehicles take longer.
- * off: how far the nose points away from the road, or null where there is none. With the wheel let go the car straightens up along it.
+/*
+ * How the car feels:
+ * hands, fast  how quickly the wheel answers, standing and at 110 km/h (spring, rad/s)
+ * grip         share of the car's own grip it may use
+ * nose, power  how far the nose leads into a bend, and how much more under power (radians)
+ * tail, settle the spring that swings the body round: quickness, and damping (1 = never swings past)
+ * tuck         how much tighter the car turns while it is sideways
+ * coast, scrub what letting go of the pedal and turning cost (m/s²)
+ * slideDrag    how much a slide slows the car, as a share of the grip
+ * hold         how far a slide started with the handbrake hangs out (radians)
+ * follow       with the wheel let go: how much of a gentle bend the car takes by itself
+ * sling        extra push out of a slide (m/s²)
+ * lean         how much the body moves on its springs
  */
-export function hands(car, dt, off = null) {
-  const c = car.input, v = Math.abs(car.vf), k = car.spec.car.hands || 1, go = (car.did ||= { s: 0, b: 0, t: 0 });
-  // Thumbs and sticks already say how much; keys only say yes or no.
-  const fine = Math.abs(c.steer) < 0.99 ? 1.7 : 1, want = c.steer, a = Math.abs(go.s);
-  const turn = c.handbrake ? 6 : Math.abs(want) < a || want * go.s < 0 ? 5.5 * Math.sqrt(k) : (a < 0.45 ? lerp(4.3, 2.2, clamp01(v / 20)) : lerp(4.6, 2.2, clamp01(v / 20))) * k * fine;
-  c.steer = go.s = approach(go.s, want, turn * dt);
-  c.brake = go.b = approach(go.b, c.brake, (c.brake < go.b ? 10 : car.vf < 1 ? 12 : go.b < 0.35 ? 4.5 : 3.2) * k * fine * dt);
-  c.throttle = go.t = approach(go.t, c.throttle, (c.throttle < go.t ? 8 : car.vf < -0.3 ? 9 : 2.8) * k * dt);
-  if (off != null && Math.abs(want) < 0.02 && a < 0.05 && v > 4 && car.vf > 0 && !c.handbrake && Math.abs(off) < 0.16) c.steer += clamp(-off * 1.5, -0.1, 0.1) * clamp01((v - 4) / 5);
-}
+const T = { hands: 8.5, fast: 5.8, grip: 1.2, nose: 0.13, power: 0.24, tail: 3.7, settle: 0.6, tuck: 0.55, coast: 0.3, scrub: 0.02, slideDrag: 0.2, hold: 0.8, follow: 0.55, sling: 3.2, lean: 1.7 };
+
+/** One step of a weight on a spring: s.x moves towards `to` without ever jumping in speed. z: 1 = never swings past. */
+export const ease = (s, to, w, dt, z = 1) => { s.v += ((to - s.x) * w * w - 2 * z * w * s.v) * dt; s.x += s.v * dt; return s.x; };
+/** The smaller of two numbers, rounded off where they meet. */
+const soft = (a, b) => (a * b) / Math.cbrt(a * a * a + b * b * b);
+const rest = () => ({ x: 0, v: 0 });
 
 export class Car {
   constructor(spec) {
@@ -69,7 +73,6 @@ export class Car {
     this.inertia = (spec.mass * (spec.len ** 2 + spec.wid ** 2)) / 12;
     this.pm = spec.power;
     this.soft = SOFT[spec.car.body] ?? 1;
-    this.k2 = 0.28 * spec.wb ** 2; // yaw inertia over mass
     this.roll0 = 0.12;
     // Drag chosen so the car runs out of breath exactly at its top speed.
     this.cd = (this.pm / spec.vTop - this.roll0) / spec.vTop ** 2;
@@ -80,7 +83,11 @@ export class Car {
     this.h = this.ph = h;
     this.vx = Math.sin(h) * v; this.vz = Math.cos(h) * v; this.vy = 0;
     this.r = 0;
-    this.steer = 0; this.did = null;
+    this.steer = 0;
+    this.wheel = rest(); this.foot = rest(); this.stop = rest(); // hands and feet, each on its own spring
+    this.sway = rest(); // how the body means to swing
+    this.lead = null; this.aid = rest(); // the road under the car { off: how far the nose points away from it, k: how it bends }, and the help that gives
+    this.bend = 0; this.charge = 0; // how fast the way it travels turns, and the push saved up in a slide
     this.slide = 0; this.slip = 0;
     this.vf = v; this.vl = 0; this.speed = v;
     this.gap = 0; this.airTime = 0;
@@ -93,7 +100,7 @@ export class Car {
     this.pitch = 0; this.rollB = 0; this.pitchV = 0; this.rollV = 0;
     this.gear = 1; this.rpm = 0.2; this.shiftT = 0;
     this.wheelSpin = 0;
-    this.off = 0; this.under = 0;
+    this.off = 0;
     this.surface = 'asphalt';
     this.hint = -1;
     this.nx = 0; this.nz = 0;
@@ -105,176 +112,116 @@ export class Car {
     return this.spec.grip * G * sg * (1 + this.spec.aero * (v / 90) ** 2);
   }
 
-  /** How far past its best the front axle is pushed at full lock: more at speed, so the car runs wide. */
-  _push(v, sg) { return 1 + 0.32 * smoothstep(16 * sg, 42 * sg, v); }
+  /** The tightest curve it can hold at speed v: the steering lock when slow, the tyres when fast. */
+  tightest(v, mu) { return soft(Math.tan(MAX_LOCK) / this.spec.wb, (mu * 0.94) / Math.max(4, v * v)); }
 
   /** @param env {ground(x, z, car, out)} and optionally {walls(car), wheelY(x, z, car)} */
   step(dt, env) {
-    const sp = this.spec, inp = this.input;
+    const sp = this.spec, inp = this.input, quick = Math.sqrt(sp.car.hands || 1);
     this.px = this.x; this.py = this.y; this.pz = this.z; this.ph = this.h;
-    const g = env.ground(this.x, this.z, this, this.g);
-    const surf = SURFACE[g.type] || SURFACE.asphalt;
+    const g = env.ground(this.x, this.z, this, this.g), surf = SURFACE[g.type] || SURFACE.asphalt;
     this.surface = g.type;
-    const rally = surf.grip < 0.95 ? sp.rally : 0;
-    const sGrip = lerp(surf.grip, 1, rally * 0.72), sSpeed = lerp(surf.speed, 1, rally * 0.75);
+    const rally = surf.grip < 0.95 ? sp.rally : 0, sGrip = lerp(surf.grip, 1, rally * 0.72), sSpeed = lerp(surf.speed, 1, rally * 0.75);
     this.off = surf.grip <= 0.62 ? 1 : 0;
+    let fx = Math.sin(this.h), fz = Math.cos(this.h), vf = this.vx * fx + this.vz * fz, vl = this.vx * fz - this.vz * fx;
+    const v = Math.hypot(vf, vl), av = Math.abs(vf), contact = clamp01(this.load * 2.5), spin = this.spin;
+    const mu = this.latLimit(v, sGrip) * T.grip * Math.pow(clamp(this.load, 0.05, 1.5), 0.85) * lerp(1, 0.45, spin);
 
-    const fx = Math.sin(this.h), fz = Math.cos(this.h); // forward
-    const lx = fz, lz = -fx; // left
-    let vf = this.vx * fx + this.vz * fz;
-    let vl = this.vx * lx + this.vz * lz;
-    const v = Math.hypot(vf, vl), av = Math.abs(vf);
-    const contact = clamp01(this.load * 2.5); // fades out as the wheels leave the ground
-    const spin = this.spin;
+    // --- hands and feet: each on its own spring ---
+    const want = clamp(inp.steer, -1, 1), back = Math.abs(want) < Math.abs(this.wheel.x) || want * this.wheel.x < 0;
+    this.steer = ease(this.wheel, want, lerp(T.hands, T.fast, clamp01(v / 30)) * quick * (back ? 1.25 : 1), dt);
+    this.thr = clamp01(ease(this.foot, clamp01(inp.throttle), 9 * quick, dt));
+    this.brk = clamp01(ease(this.stop, clamp01(inp.brake), (inp.brake < this.brk ? 14 : vf < 1 ? 16 : 10.5) * quick, dt));
+    // A tap is a small correction, holding it turns in fully.
+    const a1 = Math.abs(this.steer), st = -this.steer * (0.55 + 0.45 * Math.min(1, a1));
 
-    // --- pedals and steering: a foot and two hands take a moment ---
-    const want = clamp(inp.steer, -1, 1);
-    const rate = want * this.steer < 0 ? 9 : Math.abs(want) < Math.abs(this.steer) ? 6.5 : lerp(5.4, 3.6, clamp01(v / 60));
-    this.steer = approach(this.steer, want, rate * dt);
-    this.thr = approach(this.thr, clamp01(inp.throttle), (inp.throttle > this.thr ? 6 : 12) * dt);
-    this.brk = approach(this.brk, clamp01(inp.brake), (inp.brake > this.brk ? 7 : 14) * dt);
-    const throttle = this.thr, st = -this.steer;
-    let brake = this.brk;
+    const slip = v > 2 ? wrapAngle(this.h - Math.atan2(this.vx, this.vz)) : 0, side = Math.abs(slip); // nose left of travel = positive
 
-    // --- engine and brakes ---
-    // Grip follows the load on the tyres: a little more in a dip, less over a crest.
-    const muA = this.latLimit(v, sGrip) * Math.pow(clamp(this.load, 0.05, 1.5), 0.85);
-    let aLong = 0;
-    // One pedal: holding the brake stops the car, and a moment later backs up. Pressed while standing, it backs up at once.
+    // --- pedals ---
     const pressed = inp.brake > 0.05;
-    if (!pressed) this.still = av < 0.25 ? 1 : 0;
-    else if (av < 0.5) this.still += dt;
-    else if (vf > 0) this.still = 0;
+    if (!pressed) this.still = av < 0.25 ? 1 : 0; else if (av < 0.5) this.still += dt; else if (vf > 0) this.still = 0;
     const reverse = pressed && inp.throttle < 0.05 && (vf < -0.3 || this.still > 0.18);
-    if (reverse) {
-      aLong = vf > -12 ? -Math.min(7.5, muA) * brake : 0;
-      brake = 0;
-    } else if (throttle > 0.01) {
-      const push = Math.min(this.pm / Math.max(4, av), muA * sp.awd * lerp(1, 0.9, this.slide));
-      aLong = (vf < -0.5 ? Math.min(sp.brake * BITE * G, muA * 1.3) : push) * throttle * (this.shiftT > 0 ? 0.35 : 1) * (inp.handbrake ? 0.12 : 1);
-    } else if (av > 0.6) aLong = -Math.sign(vf) * (vf < 0 ? 2.4 : 1.3 + 0.014 * av); // engine braking
-    const brk = Math.min(sp.brake * BITE * G * (sGrip * 0.9 + 0.1) * (1 + sp.aero * 0.8 * (v / 90) ** 2), muA * 1.42);
-    let aBrake = brake * brk;
-    if (inp.handbrake) aBrake = Math.max(aBrake, 0.5 * G * sGrip);
-    const vTop = sp.vTop * sSpeed;
-    // Extra drag off the road, limited so that running wide is a scrub and not a wall.
-    const cdOff = sSpeed < 1 ? this.pm / vTop ** 3 : this.cd;
-    const aDrag = Math.min(this.roll0 + cdOff * vf * vf, this.cd * vf * vf + 7.5) * Math.sign(vf);
-    // Slopes pull the car downhill (softened a little so climbs never stall a slow car).
-    const slope = -G * 0.7 * (g.gx * fx + g.gz * fz);
-
-    // --- slide state ---
-    const slip = v > 2 ? wrapAngle(this.h - Math.atan2(this.vx, this.vz)) : 0; // nose left of travel = positive
-    this.slip = slip;
-    if (inp.handbrake && vf > 5.5 && contact > 0.5) this.slide = approach(this.slide, 1, 9 * dt);
-    else {
-      // Throttle and steering in keep a drift alive; steering against it brings the tail back gently.
-      const into = st * Math.sign(slip), holding = Math.abs(slip) > 0.24 && throttle > 0.15 && Math.abs(into) > 0.12 && vf > 8;
-      if (holding) this.slide = approach(this.slide, 1, 1.5 * dt);
-      else {
-        const floor = Math.max(this._loosen(aLong, muA, sp, vf, throttle), Math.abs(slip) > 0.26 ? 0.4 : surf.loose * clamp01(v / 12) * (0.35 + 0.65 * Math.abs(this.steer)) * (1 - rally * 0.3));
-        this.slide = approach(this.slide, floor, (throttle > 0.15 ? 1.9 : 2.6) * dt);
-      }
+    let drive = 0, brake = this.brk;
+    if (reverse) { drive = -Math.min(6.5, mu) * brake * (1 - smoothstep(8, 12, -vf)); brake = 0; } else if (this.thr > 0.01) {
+      drive = this.thr * (vf < -0.5 ? Math.min(sp.brake * BITE * G, mu * 1.2) : soft(this.pm / Math.max(3, av), mu * sp.awd * 1.1)) * (inp.handbrake ? lerp(0.1, 0.8, clamp01(a1 + side * 5)) : 1); // the handbrake holds it back, except in a bend
     }
-    const S = this.slide, half = sp.wb / 2;
+    if (!reverse && av > 0.4) drive -= Math.sign(vf) * (1 - this.thr) * (vf < 0 ? 2 : T.coast + 0.006 * av);
+    // Full brakes at speed, and a light foot for the last few metres.
+    const most = Math.min(sp.brake * BITE * G * (sGrip * 0.9 + 0.1), mu * 1.35);
+    let stop = brake * most * lerp(0.62, 1, smoothstep(0.3, 4, v));
+    if (inp.handbrake) stop = Math.max(stop, (0.16 + T.slideDrag * 0.5) * G * sGrip);
+    const vTop = sp.vTop * sSpeed, cdOff = sSpeed < 1 ? this.pm / vTop ** 3 : this.cd;
+    const drag = Math.min(this.roll0 + cdOff * vf * vf, this.cd * vf * vf + 7.5);
 
-    // --- grip: each axle's tyres against the way they are being dragged ---
-    const w = smoothstep(3, 9, av); // below walking pace the car simply rolls where the wheels point
-    const shift = clamp((this.ax / G) * 0.1, -0.085, 0.065); // weight moved to the back axle
-    const nf = 0.5 - shift, nr = 0.5 + shift;
-    const roll = Math.max(3, av);
-    const travelF = Math.atan2(vl + half * this.r, roll), travelR = Math.atan2(vl - half * this.r, roll);
-    const pushed = this._push(v, sGrip);
-    // The steering asks for a slip angle, not a wheel angle, so full lock is always worth something.
-    const dyn = clamp(travelF * 0.9 + st * pushed * PEAK_F, -MAX_LOCK, MAX_LOCK), slow = st * MAX_LOCK;
-    const delta = (this.delta = lerp(slow, dyn, w));
-    // Braking and driving use up some of what the tyres have for cornering.
-    const useB = Math.min(0.62, aBrake / Math.max(1, muA)) * (1 - 0.25 * Math.abs(this.steer));
-    const useD = Math.min(clamp(0.28 + 0.24 * sp.drift, 0.4, 0.62), Math.max(0, aLong) / Math.max(1, muA));
-    const gripF = muA * 2 * nf * Math.sqrt(1 - useB * useB) * 0.5;
-    const gripR = muA * 2 * nr * Math.sqrt(1 - Math.max(useB * 0.6, useD) ** 2) * 0.545;
-    const forceF = gripF * tyre((delta - travelF) / PEAK_F), forceR = -gripR * tyre(travelR / PEAK_R);
-    const under = clamp01((Math.abs(this.steer) * pushed - 1) * 2.6) * w;
-    this.under = under * (1 - S) * contact;
-    // Turning force of the two axles, with a light hand on the tail so it does not wag.
-    const path = (forceF + forceR) / Math.max(6, av);
-    let turnGrip = (half * (forceF - forceR)) / this.k2 - (this.r - path) * (2.4 + 0.07 * av + 14 * Math.max(0, Math.abs(slip) - 0.12));
-    const rKin = clamp((vf * Math.tan(delta)) / sp.wb, -muA / Math.max(3, av), muA / Math.max(3, av));
-    turnGrip = lerp((rKin - this.r) * 12, turnGrip, w);
+    // --- the curve ahead ---
+    const pace = smoothstep(4, 13, vf), tight = this.tightest(Math.max(av, 1), mu * (1 + T.tuck * Math.min(0.6, side)) * (inp.handbrake ? 1.15 : 1));
+    // A slide begins with the handbrake and lives on while the driver steers into it on the throttle.
+    const keep = this.thr > 0.25 && st * Math.sign(slip) > 0.15 && side > 0.15 && this.slide > 0.3;
+    this.slide = inp.handbrake && vf > 5 && contact > 0.5 ? damp(this.slide, 1, 9, dt) : keep ? damp(this.slide, 0.85, 0.8, dt) : damp(this.slide, surf.loose * 0.6 * pace, this.thr > 0.25 ? 2.2 : 3.4, dt);
+    const use = clamp01((a1 - 0.15) * 1.6), slipWant = st * pace * sp.drift * (T.nose + T.power * this.thr * use + this.slide * (inp.handbrake ? T.hold : T.hold * (0.35 + 0.4 * this.thr)));
+    // With the wheel let go the car lines up with the road, and takes gentle bends with it.
+    const lead = this.lead, on = lead && Math.abs(lead.off) < 0.4 && side < 0.3 && !inp.handbrake ? clamp01((vf - 4) / 5) : 0;
+    ease(this.aid, on ? on * ((1 - smoothstep(0.02, 0.2, a1)) * clamp(lead.off * 1.5, -0.34, 0.34) / Math.max(5, v) + (1 - smoothstep(0.35, 0.95, a1)) * lead.k * T.follow * (1 - smoothstep(0.012, 0.024, Math.abs(lead.k)))) : 0, 6, dt);
+    const curve = st * tight + this.aid.x;
 
-    // --- drift: chase a target angle between nose and travel ---
-    let slipWant = 0;
-    const out = Math.abs(slip) > 0.24; // properly sideways, as opposed to a little loose
-    if (inp.handbrake) slipWant = st * Math.min(0.95, 0.8 * sp.drift);
-    else if (throttle > 0.1) slipWant = out ? Math.max(0, st * Math.sign(slip)) * Math.sign(slip) * Math.min(0.85, (0.32 + 0.3 * throttle) * sp.drift * (1 + 0.45 * surf.loose * (1 - rally * 0.4))) : st * 0.2 * throttle;
-    // How fast the tail may come round: out with the handbrake, back in, and back in against the lock.
-    const against = out && !inp.handbrake && st * Math.sign(slip) < -0.12;
-    const swing = inp.handbrake ? 2.1 : against ? 1.05 : 2;
-    const aSlide = muA * lerp(1, 0.86, S) * lerp(1, 0.5, spin);
-    const latForce = -clamp(vl / 0.06, -aSlide, aSlide); // body-axis tyre force
-    const turnRate = v > 2 ? (latForce * Math.cos(slip)) / v : 0; // how fast the travel direction turns
-    const rSlide = clamp(turnRate + clamp((slipWant - slip) * (inp.handbrake ? 5.6 : 3.4), -swing, swing), -2.6, 2.6);
-    const turnSlide = (rSlide - this.r) * 8;
-
-    const mix = vf > 3 ? S : 0;
-    this.r += lerp(turnGrip, turnSlide, mix) * contact * (1 - 0.92 * spin) * dt;
-    this.r = clamp(this.r, -5, 5);
-    if (spin > 0) {
-      this.r *= Math.exp(-0.9 * dt);
-      this.spin = Math.max(0, spin - dt / 0.85);
+    let aLat = 0, a = 0;
+    if (vf > 3) {
+      // Rolling along: the way the car travels bends, and the body swings after it.
+      const grip = mu * Math.sqrt(1 - Math.min(0.5, (stop / (mu * 1.6)) ** 2));
+      // `sway` is how the body means to swing. Only what a knock adds to that drags the tyres sideways.
+      const w = T.tail * (inp.handbrake ? 1.45 : 1) * Math.sqrt(quick), q = this.sway, had = q.v;
+      ease(q, slipWant, w, dt, T.settle);
+      const astray = slip - q.x, W = 5.5 * (1 - 0.85 * spin);
+      aLat = clamp(v * v * curve + astray * v * 3.2, -grip, grip) * contact;
+      const turn = aLat / v;
+      let knock = this.r - this.bend - had;
+      knock = clamp(knock - (astray * W * W + 2 * W * knock) * dt, -4, 4);
+      this.r = lerp(this.r, turn + q.v + knock, contact); this.bend = turn;
+      // Out of a slide on the throttle it goes like a stone from a sling.
+      this.charge = side > 0.13 && vf > 8 ? Math.min(1, this.charge + side * 1.5 * dt) : Math.max(0, this.charge - dt * 1.1);
+      const push = drive * Math.cos(slip) + (T.sling * this.charge * this.thr * smoothstep(0.24, 0.1, side) * (1 - v / vTop));
+      a = push * contact - drag * (0.3 + 0.7 * contact) - (T.scrub * Math.abs(aLat) + T.slideDrag * mu * Math.sin(slip) ** 2 * 1.5) * contact;
+      const c = Math.atan2(this.vx, this.vz) + turn * dt, cx = Math.sin(c), cz = Math.cos(c);
+      a -= G * 0.7 * (g.gx * cx + g.gz * cz) * contact;
+      const nv = Math.max(0, v + a * dt - stop * contact * dt);
+      this.vx = cx * nv; this.vz = cz * nv;
+    } else {
+      // Slow, standing or backing up: it goes where the wheels point.
+      const turn = vf * curve;
+      if (spin < 0.05) this.r += (turn - this.r) * Math.min(1, 12 * dt) * contact; else this.r *= Math.exp(-1.2 * dt);
+      this.bend = turn; this.sway.x = this.sway.v = 0;
+      aLat = -clamp(vl * 10, -mu * 0.9, mu * 0.9) * contact;
+      a = (drive - G * 0.7 * (g.gx * fx + g.gz * fz)) * contact - Math.sign(vf) * drag;
+      vf += a * dt; vf -= Math.sign(vf) * Math.min(Math.abs(vf), stop * contact * dt);
+      if (v < 0.4 && inp.throttle < 0.02 && !reverse) vf *= 0.86;
+      vl += aLat * dt;
+      this.vx = fx * vf + fz * vl; this.vz = fz * vf - fx * vl;
+      aLat = vf * this.r;
+      this.charge = 0;
     }
-
-    // --- integrate velocity ---
-    const hold = clamp(-vl / dt, -muA * 1.25, muA * 1.25); // rolling: no sideways movement at all
-    const side = lerp(forceF * Math.cos(delta) + forceR, hold, 1 - w);
-    const aLat = lerp(side, clamp(-vl / dt, -aSlide, aSlide), mix) * lerp(1, 0.4, spin) * contact;
-    vl += aLat * dt;
-    let a = (aLong + slope) * contact - aDrag * (0.3 + 0.7 * contact);
-    a -= Math.abs(forceF * Math.sin(delta)) * w * (1 - S) * 0.6 * contact * Math.sign(vf); // tyre scrub
-    if (S > 0.05 && v > 5) {
-      // The tyre force across a sliding car mostly slows it; give most of that back so drifts keep flowing.
-      const lost = Math.abs(aLat) * Math.abs(Math.sin(slip));
-      a += lost * S * (throttle > 0.1 ? 0.85 : 0.2);
-      // A shallow slide keeps its speed, a deep one scrubs it off however strong the engine is.
-      const most = (lerp(3, -0.5, smoothstep(0.2, 0.7, Math.abs(slip))) + lost) / Math.max(0.4, Math.cos(slip));
-      a = Math.min(a, lerp(Math.max(a, most), most, S));
-    }
-    vf += a * dt;
-    vf -= Math.sign(vf) * Math.min(Math.abs(vf), (aBrake * contact + this.under * 1.4) * dt);
-    if (v < 0.4 && inp.throttle < 0.02 && !reverse) { vf *= 0.8; vl *= 0.8; }
-    this.vx = fx * vf + lx * vl;
-    this.vz = fz * vf + lz * vl;
+    if (spin > 0) this.spin = Math.max(0, spin - dt / 0.9);
     this.h = wrapAngle(this.h + this.r * dt);
-    this.x += this.vx * dt;
-    this.z += this.vz * dt;
+    this.x += this.vx * dt; this.z += this.vz * dt;
 
     this._ride(dt, env, surf);
     this.touchT = Math.max(0, this.touchT - dt);
     env.walls?.(this, dt);
     this.blocked = this.touchT > 0 && inp.throttle > 0.5 && Math.hypot(this.vx, this.vz) < 1.6 ? this.blocked + dt : 0;
 
-    // --- bookkeeping for sound, camera and visuals ---
-    this.vf = this.vx * Math.sin(this.h) + this.vz * Math.cos(this.h);
-    this.vl = this.vx * Math.cos(this.h) - this.vz * Math.sin(this.h);
-    this.speed = Math.hypot(this.vx, this.vz);
-    const aF = clamp(a - aBrake * Math.sign(vf) * (Math.abs(vf) > 0.3 ? 1 : 0), -22, 16);
-    this.ax = damp(this.ax, aF * contact, 14, dt);
-    this.ay = damp(this.ay, clamp(aLat, -30, 30) * contact, 14, dt);
-    // The body leans on its springs: quick to move, one small overshoot, then settled.
-    const W = 11 / Math.sqrt(0.6 + 0.4 * this.soft), D = 2 * 0.5 * W;
-    this.pitchV += ((clamp(-this.ax * 0.0042 * this.soft, -0.075, 0.075) - this.pitch) * W * W - this.pitchV * D) * dt;
-    this.rollV += ((clamp(this.ay * 0.0056 * this.soft, -0.1, 0.1) - this.rollB) * W * W - this.rollV * D) * dt;
-    this.pitch += this.pitchV * dt;
-    this.rollB += this.rollV * dt;
-    this.wheelSpin += (vf / sp.car.wheel) * dt;
-    this._gears(dt, throttle);
-  }
-
-  /** Strong engines loosen the tail out of slow corners: more so when only the back wheels drive. */
-  _loosen(aLong, muA, sp, vf, throttle) {
-    if (vf < 5 || throttle < 0.6) return 0;
-    const spare = clamp01((aLong / muA - 0.3) * 2.4) * clamp01((0.98 - sp.awd) * 3.2);
-    return 0.62 * spare * clamp01((Math.abs(this.steer) - 0.45) * 2.5) * (1 - smoothstep(18, 28, vf));
+    // --- for sound, camera and looks ---
+    fx = Math.sin(this.h); fz = Math.cos(this.h);
+    this.vf = this.vx * fx + this.vz * fz; this.vl = this.vx * fz - this.vz * fx; this.speed = Math.hypot(this.vx, this.vz);
+    this.slip = this.speed > 2 && this.vf > 0 ? wrapAngle(this.h - Math.atan2(this.vx, this.vz)) : 0;
+    // The front wheels point where the car is going, so they steer against a slide.
+    this.delta = damp(this.delta, lerp(st * MAX_LOCK, clamp(-this.slip + (sp.wb * 0.5 * this.r) / Math.max(3, v) + st * 0.12, -MAX_LOCK, MAX_LOCK), pace), 16, dt);
+    this.ax = damp(this.ax, clamp(a - stop * Math.sign(this.vf) * (av > 0.3 ? 1 : 0), -22, 16) * contact, 10, dt);
+    this.ay = damp(this.ay, clamp(aLat, -30, 30), 10, dt);
+    const W = 8.5 / Math.sqrt(0.6 + 0.4 * this.soft), D = 1.3 * W;
+    this.pitchV += ((clamp(-this.ax * 0.0042 * this.soft * T.lean, -0.085, 0.085) - this.pitch) * W * W - this.pitchV * D) * dt;
+    this.rollV += ((clamp(this.ay * 0.0056 * this.soft * T.lean, -0.13, 0.13) - this.rollB) * W * W - this.rollV * D) * dt;
+    this.pitch += this.pitchV * dt; this.rollB += this.rollV * dt;
+    this.wheelSpin += (this.vf / sp.car.wheel) * dt;
+    this._gears(dt, this.thr);
   }
 
   /** Height and attitude: the body on its springs over the ground under each wheel. */

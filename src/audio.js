@@ -162,7 +162,7 @@ class Audio {
     let load = 0;
     const e = {
       update: (car, dist = 0, side = 0) => {
-        const t = c.currentTime, thr = car.input.throttle, f = (38 + car.rpm * 150) * voice;
+        const t = c.currentTime, thr = car.thr, f = (38 + car.rpm * 150) * voice;
         load = lerp(load, thr, 0.2);
         for (const { o, mul } of oscs) o.frequency.setTargetAtTime(f * mul, t, 0.025);
         lp.frequency.setTargetAtTime(280 + car.rpm * 1500 + load * 1900, t, 0.04);
@@ -171,7 +171,7 @@ class Audio {
         pan?.pan.setTargetAtTime(clamp(side, -0.9, 0.9), t, 0.05);
         if (!own) return;
         const v = car.speed, ground = car.gap < 0.12, loose = car.surface !== 'asphalt' && car.surface !== 'kerb' && car.surface !== 'cobble';
-        const slip = ground && !loose ? clamp01(Math.max((Math.abs(car.slip) - 0.1) * 3, car.under * 0.55, car.input.brake > 0.95 && v > 14 ? 0.25 : 0)) * clamp01(v / 9) : 0;
+        const slip = ground && !loose ? clamp01(Math.max((Math.abs(car.slip) - 0.1) * 3, car.brk > 0.95 && v > 14 ? 0.25 : 0)) * clamp01(v / 9) : 0;
         skid.g.gain.setTargetAtTime(slip * 0.34, t, 0.05); skid.b.frequency.setTargetAtTime(880 + v * 7 + slip * 260, t, 0.05);
         wind.g.gain.setTargetAtTime(clamp01(v / 85) ** 2 * 0.3, t, 0.1); wind.b.frequency.setTargetAtTime(300 + v * 14, t, 0.1);
         const rumble = ground ? (loose ? clamp01(v / 28) * 0.5 : car.surface === 'kerb' ? 0.55 : car.surface === 'cobble' ? clamp01(v / 14) * 0.38 : clamp01(v / 70) * 0.1) : 0;

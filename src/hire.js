@@ -8,7 +8,7 @@ import { Others } from './others.js';
 import { PlayerView } from './player.js';
 import { Particles, Skids, Debris } from './fx.js';
 import { speedOf, speedUnit, farOf, Hud } from './hud.js';
-import { Car, STEP, hands } from './car.js';
+import { Car, STEP } from './car.js';
 import { CAR, carSpec, REGIONS } from './data.js';
 import { Stands, SWAP } from './roam.js';
 import { CityLife } from './citylife.js';
@@ -22,7 +22,7 @@ import { STOPS, STOP, TOWNS, BOARD, MINE, newShift, others, Trip, fareFor, twist
 import { beamTexture } from './textures.js';
 import { audio } from './audio.js';
 import { save, store } from './save.js';
-import { clamp, clamp01, wrapAngle } from './util.js';
+import { clamp, clamp01, smoothstep, wrapAngle } from './util.js';
 
 const KEY = 'hornokpune.v1';
 export const rupees = (n) => `₹${Math.round(n).toLocaleString('en-IN')}`;
@@ -489,7 +489,8 @@ export class HireMode {
     this.t += dt;
     const nr = car.road, path = nr?.road && nr.edge < 3 ? nr.road.path : null, along = nr?.road ? (Math.cos(wrapAngle(car.h - nr.road.path.at(nr.s, (this.o ||= {})).h)) >= 0 ? 1 : -1) : 1;
     view.control(path, nr?.s, along);
-    hands(car, dt, path && nr.edge < 0.5 ? wrapAngle(path.at(nr.s, this.o).h + (along < 0 ? Math.PI : 0) - car.h) : null);
+    // With the wheel let go the car lines up with the road and takes gentle bends with it.
+    if (path && nr.edge < 0.5) { const q = path.at(nr.s, this.o); car.lead = { off: wrapAngle(q.h + (along < 0 ? Math.PI : 0) - car.h), k: q.k * along }; } else car.lead = null;
     const i = car.input, limit = this.trip?.limit || 0;
     if (this.app.touch.active) this.app.touch.mark(limit);
     if (this.parked && this.app.touch.active && save.settings.autoGas && !this.app.input.keys.size) { i.throttle = 0; i.brake = car.vf > 0.6 ? 0.55 : 0; }
@@ -564,6 +565,9 @@ export class HireMode {
       i.throttle = 0; i.brake = car.vf > 0.3 ? 0.5 : 0;
       return;
     }
+    // Settles in behind whoever is in the same lane long before there is anything to brake for.
+    const l = this.traffic.leader(car, car.road), v = car.vf, near = l ? Math.max(0, 1.6 + v * 0.7 + (v * (v - l.v)) / 6.2) / Math.max(0.4, l.gap) : 0;
+    i.throttle *= 1 - smoothstep(0.7, 1.05, near); i.brake = Math.max(i.brake, clamp((near * near - 1.05) * 0.24, 0, 1));
     if (over < 0.3) return;
     i.throttle = Math.min(i.throttle, over < 1 ? 0.25 : 0); i.brake = Math.max(i.brake, clamp((over - 0.6) / 3.2, 0, 1));
   }

@@ -73,8 +73,8 @@ export class Others {
   _send(c, j, full) {
     const goal = this._goal(full ? j.job.to : j.job.from, full ? away(j.slot) : j.slot), legs = this._way(c, { edge: c.edge, s: Math.min(c.edge.s1, Math.max(c.edge.s0, c.s)) }, goal, c.h);
     if (!legs) return false;
-    c.duty = { j, full, plan: legs.slice(1), goal }; c.next = null;
-    if (legs[0].edge === c.edge) c.dir = legs[0].dir;
+    c.duty = { j, full, plan: legs.slice(1), goal };
+    this.traffic.send(c, legs[0].dir);
     j.st = full ? 'ride' : 'called';
     return true;
   }

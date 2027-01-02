@@ -1,6 +1,6 @@
 // Horn OK Pune: who wants to go where, what they are carrying, and how well the ride is going.
 // Pure logic, no rendering. Trip.update() is fed the car once per physics step.
-import { SURFACE, BITE } from './car.js';
+import { SURFACE, BITE, PULL } from './car.js';
 import { clamp, clamp01, damp } from './util.js';
 import { roads, waterAt, inland, cityDist, FAIR } from './worlddef.js';
 import { PEOPLE, CARGO } from './folk.js';
@@ -287,8 +287,8 @@ export class Trip {
     this.t += dt; this.quiet = Math.max(0, this.quiet - dt);
     this.horns = Math.max(0, this.horns - dt * 0.35);
     // What people feel is the push that lasts, not one twitch.
-    // The brakes are stronger than real ones; nobody on board holds that against the driver.
-    const ax = car.ax * car.vf < 0 ? car.ax / BITE : car.ax;
+    // Engine and brakes are stronger than real ones; nobody on board holds that against the driver.
+    const ax = (car.ax * car.vf < 0 ? car.ax / BITE : car.ax) / PULL;
     this.push = damp(this.push || 0, Math.hypot(ax, car.ay), 6, dt);
     const force = this.push, shake = Trip.shake(car), kmh = car.speed * 3.6;
     this.force = force; this.shaking = shake;

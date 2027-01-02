@@ -1,5 +1,6 @@
 // Chase, far and bonnet cameras.
 import * as THREE from 'three';
+import { ease } from './car.js';
 import { clamp, damp, lerp, wrapAngle } from './util.js';
 
 export const CAMERAS = ['Chase', 'Far', 'Bonnet'];
@@ -8,7 +9,7 @@ export class CameraRig {
   constructor(mode = 0) {
     this.cam = new THREE.PerspectiveCamera(62, 16 / 9, 0.35, 7000);
     this.mode = mode;
-    this.h = null;
+    this.h = null; this.turn = 0; // which way it looks, and how fast that is turning
     this.fov = 62;
     this.shake = 0;
     this.dist = 5.6;
@@ -18,7 +19,7 @@ export class CameraRig {
     this.t = 0;
   }
 
-  snap() { this.h = null; this.y = null; }
+  snap() { this.h = null; this.turn = 0; this.y = null; }
   kick(p) { this.shake = Math.min(1, this.shake + p); }
 
   update(car, pose, dt, { back = false, heightAt = null } = {}) {
@@ -32,9 +33,11 @@ export class CameraRig {
     // Look part-way towards the direction of travel, so slides show the side of the car.
     const travel = v > 4 ? Math.atan2(car.vx, car.vz) : pose.h;
     const rev = car.vf < -1.5;
-    const aim = pose.h + (rev ? 0 : clamp(wrapAngle(travel - pose.h), -0.9, 0.9) * 0.62);
-    if (this.h == null) this.h = aim;
-    this.h += wrapAngle(aim - this.h) * (1 - Math.exp(-(this.mode === 0 ? 7 : 5.5) * dt));
+    const aim = pose.h + (rev ? 0 : clamp(wrapAngle(travel - pose.h), -0.9, 0.9) * 0.75);
+    // It turns on a spring, so that it never starts or stops with a jolt.
+    const s0 = { x: this.h == null ? 0 : wrapAngle(this.h - aim), v: this.turn };
+    for (let i = 0; i < 2; i++) ease(s0, 0, this.mode === 0 ? 7.5 : 6, dt / 2);
+    this.h = aim + s0.x; this.turn = s0.v;
     let h = this.h;
 
     if (this.orbit) {
