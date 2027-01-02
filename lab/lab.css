@@ -61,6 +61,8 @@ kbd { font: 600 14px/1 inherit; background: var(--cream); color: var(--ink); pad
 #load { position: absolute; inset: 0; background: var(--cream); display: grid; place-content: center; gap: 12px; justify-items: center; }
 #load b { font: italic 800 52px/1 var(--head); } #load div { width: 240px; height: 10px; background: #17191f1f; transform: skewX(-20deg); } #load i { display: block; height: 100%; width: 0; background: var(--red); }
 
+@media (max-width: 1260px) { h1 { font-size: 26px; } header { gap: 8px 14px; } #views button { padding: 0 12px; } .pick select, .pick button { font-size: 15px; padding: 0 10px; } }
+@media (max-width: 1120px) and (min-width: 761px) { h1 { display: none; } .pick { flex: 1 1 540px; margin: 0; } .pick select { flex: 1; } }
 @media (max-width: 760px) {
   header { padding: 8px 12px; gap: 6px 8px; } h1 { font-size: 26px; flex: 1 1 0; white-space: nowrap; } .pick { display: contents; }
   .pick button, .pick select { padding: 0 10px; } #info { font-size: 15px; } #views { order: 1; flex: 1 0 100%; } #views button { flex: 1; padding: 0 4px; } .pick select { order: 2; flex: 1 1 0; } #again { order: 3; }

@@ -178,6 +178,8 @@ class Lab {
     addEventListener('keydown', (e) => { if (e.target.matches?.('select')) return; const n = { Digit0: 0, Digit1: 1, Digit2: 2, Digit3: 3, Numpad0: 0, Numpad1: 1, Numpad2: 2, Numpad3: 3 }[e.code]; if (n != null) this.show(n); if (e.code === 'Escape') this.info(false); });
     for (const n of ['pointerup', 'keydown']) addEventListener(n, () => { audio.unlock(); this.hear(); });
     document.addEventListener('visibilitychange', () => { audio.mute(document.hidden); this.last = performance.now(); });
+    for (const n of ['focus', 'blur']) addEventListener(n, () => { if (this.ready) this.tell(); });
+    $('gl').onpointerdown = () => window.focus();
     new ResizeObserver(() => this.layout()).observe($('stage'));
     this.touch(); this.diff();
   }
@@ -232,7 +234,7 @@ class Lab {
     this.lineUp(); buildNext(true);
     this.ready = true;
     $('load').remove();
-    this.show(state.view);
+    window.focus(); this.show(state.view);
     this.last = performance.now();
     requestAnimationFrame((n) => this.frame(n));
   }
@@ -254,8 +256,8 @@ class Lab {
     this.layout(); this.hear(); this.tell();
   }
   tell() {
-    const say = $('say'), auto = this.idle > 3.5;
-    say.innerHTML = !auto ? '' : this.input.touch.active ? (state.view ? 'Hold Gas to take the wheel' : 'Computer is driving. Hold Gas to take over') : state.view ? 'Press an arrow key to take the wheel. <kbd>Space</kbd> drifts, <kbd>H</kbd> is the horn' : 'The computer is driving. Press an arrow key to drive all three, or <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> for one at a time';
+    const say = $('say'), auto = this.idle > 3.5, key = document.hasFocus() ? 'Press an arrow key' : 'Click here, then press an arrow key';
+    say.innerHTML = !auto ? '' : this.input.touch.active ? (state.view ? 'Hold Gas to take the wheel' : 'Computer is driving. Hold Gas to take over') : state.view ? `${key} to take the wheel. <kbd>Space</kbd> drifts, <kbd>H</kbd> is the horn` : `The computer is driving. ${key} to drive all three, or <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> for one at a time`;
     say.classList.toggle('off', !auto);
   }
 
