@@ -18,7 +18,7 @@ export const PEOPLE = {
     say: {
       hail: ['Exam in ten minutes! Jaaycha ka?', 'I overslept. My exam did not!', 'College, quick! They lock the gate!'], start: ['Chala, lavkar! Fast!', 'Go go go! I will revise on the way.'], near: ['Ek number, dada!', 'So close!', 'Best driver in Pune!'], slide: ['Wooohoo!', 'Do that again!'],
       hit: ['Arre! My notes!', 'Never mind, keep going!'], slow: ['Dada, my grandmother walks faster.', 'Is this the scenic route?'], low: 'I will fail. I will actually fail.', horn: ['Louder!'],
-      3: ['Made it! You are a legend.', 'Two minutes early! That is a first.'], 2: 'Just in time. Thanks, dada!', 1: 'The exam has started…', 0: 'Forget it, I will run!',
+      3: ['Made it! You are a legend.', 'Two minutes early! That is a first.'], 2: 'Just in time. Thanks, dada!', 1: 'The exam has started…', 0: 'I could have run there faster!',
     },
   },
   guruji: {
@@ -26,7 +26,7 @@ export const PEOPLE = {
     time: 3.1, sway: 5.6, upset: 3.2, hit: 26, fast: 0, thrill: 0, horn: 5,
     say: {
       hail: ['Three pujas before lunch. The first one began already.', 'The muhurta is at eleven sharp. It does not wait.'], start: ['Shubham bhavatu. Now, quickly!', 'Ganpati first, then second gear.'], sway: ['The holy water is on my dhoti!', 'Slowly, the coconut is loose!'], bump: ['Arre, the kumkum!'], hit: ['Hari Om! What was that?'], slow: ['Even the planets move faster.'], low: 'They have started with somebody else.', horn: ['The bell is for the temple.'], calm: ['Peaceful. Like a proper mantra.'],
-      3: 'Exactly on the muhurta! Have a modak.', 2: 'They kept the fire warm for me.', 1: 'I will do the short version.', 0: 'I shall walk, and chant about you.',
+      3: 'Exactly on the muhurta! Have a modak.', 2: 'They kept the fire warm for me.', 1: 'I will do the short version.', 0: 'I am chanting about you now. Not kindly.',
     },
   },
   cousin: {
@@ -34,7 +34,7 @@ export const PEOPLE = {
     time: 6, sway: 5.4, upset: 3, hit: 26, fast: 58, thrill: 0, horn: 0,
     say: {
       hail: ['Is this the real Pune? With the real signboards?', 'Show me everything! Except the traffic.'], start: ['Is that Shaniwar Wada? No? Is that?', 'Slowly, dada, I am making a list.'], fast: ['I missed that one! What was it?', 'Too fast! It is all a blur!'], sway: ['My camera is on the floor!'], bump: ['Is this road also historical?'], hit: ['Is this normal here?'], low: 'In Nagpur we have straight roads.', horn: ['Everyone is so friendly!'], calm: ['So many people on two wheels!', 'Even the shops close to sleep? Wonderful.'],
-      3: 'Best tour ever! And you did not even talk much.', 2: 'I saw half of it.', 1: 'I saw mostly the dashboard.', 0: 'I will take the bus. It has windows too.',
+      3: 'Best tour ever! And you did not even talk much.', 2: 'I saw half of it.', 1: 'I saw mostly the dashboard.', 0: 'The bus has windows too, you know.',
     },
   },
   aaji: {
@@ -43,7 +43,7 @@ export const PEOPLE = {
     say: {
       hail: ['Beta, will you drive nicely?', 'To my sister\'s. She thinks taxis are dangerous. Prove her wrong.'], start: ['Savkash, hā. No hurry at all.', 'Both hands on the wheel, beta.'], sway: ['Savkash!', 'Aga bai! My bangles!', 'Is this a rickshaw or a swing?'], bump: ['Oof! My back!', 'Did you find every pothole?'],
       hit: ['Are bapre!', 'Who gave you a licence?'], fast: ['Is something chasing us?', 'Slowly, beta, slowly!'], low: 'I am telling your mother.', horn: ['Why the noise? Nobody is deaf.'], calm: ['Now this is driving.', 'Such a good boy.'],
-      3: ['Very nice! Here, take a laddu.', 'I will ask for you by name.'], 2: 'Fine, fine. Eat something, you look thin.', 1: 'Next time I take the bus.', 0: 'Stop! I will walk!',
+      3: ['Very nice! Here, take a laddu.', 'I will ask for you by name.'], 2: 'Fine, fine. Eat something, you look thin.', 1: 'Next time I take the bus.', 0: 'Enough, beta! No laddu for you!',
     },
   },
   office: {
@@ -52,7 +52,7 @@ export const PEOPLE = {
     say: {
       hail: ['Yes, yes, I am nearly there… Jaaycha ka?', 'Hello? I am in the lift, boss. (Taxi!)'], start: ['Two minutes away, boss. (Drive!)', 'Yes sir, I can see the building. (Which way?)'], sway: ['Sorry sir, it is the network.', 'I dropped my phone!'], bump: ['That noise? Construction, sir.'],
       hit: ['No sir, that was not a crash.', 'Careful! This is my good shirt!'], slow: ['They have started without me.'], near: ['I saw nothing.'], low: 'I am emailing the taxi union.', horn: ['Shh! I am on a call!'],
-      3: 'On time! Keep the change.', 2: 'Hmm. Acceptable.', 1: 'My boss heard everything.', 0: 'Enough! I will book an app cab.',
+      3: 'On time! Keep the change.', 2: 'Hmm. Acceptable.', 1: 'My boss heard everything.', 0: 'Enough! An app cab would be there by now.',
     },
   },
   rules: {
@@ -61,7 +61,7 @@ export const PEOPLE = {
     say: {
       hail: ['I shall sit in front, and I shall be watching.', 'I have written 214 letters about taxis. Do not be the 215th.'], start: ['Mirror. Signal. Then you may proceed.'], sway: ['Rule 14: a passenger is not laundry.', 'I am writing that down.'], bump: ['I will write to the corporation about that.'], hit: ['Rule 1! That was rule 1!'],
       fast: ['The limit exists for a reason!', 'Fifty means fifty.'], low: 'What is your badge number?', horn: ['Silence zone! Everywhere is a silence zone!'], calm: ['Correct.', 'Quite correct.'],
-      3: 'Flawless. I have nothing to complain about. How annoying.', 2: 'Two small remarks. I will post them to you.', 1: 'Expect a letter.', 0: 'Stop the vehicle. I am confiscating myself.',
+      3: 'Flawless. I have nothing to complain about. How annoying.', 2: 'Two small remarks. I will post them to you.', 1: 'Expect a letter.', 0: 'This will be letter number 215.',
     },
   },
   vlogger: {
@@ -69,7 +69,7 @@ export const PEOPLE = {
     time: 1.6, sway: 99, upset: 0, hit: 8, fast: 0, thrill: 7, horn: -2,
     say: {
       hail: ['Hey guys! We are taking a RANDOM taxi!', 'Dada, do something crazy. I need content.'], start: ['And we are LIVE!', 'Smash that like button. Not that car!'], near: ['Did you SEE that, guys?', 'Eleven followers!'], slide: ['CINEMATIC!', 'Slow motion! Slow motion!'], hit: ['That is the thumbnail!', 'We are fine, guys!'],
-      slow: ['Guys, this is… a traffic video now.'], low: 'I am losing followers. Both of them.', horn: ['Say hi to the subscribers!'], 3: 'We are TRENDING! In Kothrud!', 2: 'I can edit that. Thanks!', 1: 'I will use old footage.', 0: 'Cut! CUT! I am getting out.',
+      slow: ['Guys, this is… a traffic video now.'], low: 'I am losing followers. Both of them.', horn: ['Say hi to the subscribers!'], 3: 'We are TRENDING! In Kothrud!', 2: 'I can edit that. Thanks!', 1: 'I will use old footage.', 0: 'Cut! CUT! One star, guys. ONE.',
     },
   },
   sleeper: {
@@ -77,7 +77,7 @@ export const PEOPLE = {
     time: 5, sway: 4.9, upset: 3.8, hit: 34, fast: 0, thrill: 0, horn: 14,
     say: {
       hail: ['Take me… hmm? Yes. Home. Zzz.', 'Twelve hours of tickets. Wake me when… zzz.'], start: ['Zzz…', 'Have you tried… turning it off… zzz.'], sway: ['Hm? Is the server down?', 'Five more minutes, Aai…'], bump: ['Zz— what? —zz.'], hit: ['I AM AWAKE! What broke?'], low: 'I am too awake to sleep and too tired to shout.', horn: ['WHO? WHAT? Is it Monday?'], calm: ['Zzz…', 'Snrrk… deploy it… zzz.'],
-      3: 'Best sleep in weeks. Are we there?', 2: 'I dreamt of potholes.', 1: 'Well, I am up now.', 0: 'I would sleep better on the divider.',
+      3: 'Best sleep in weeks. Are we there?', 2: 'I dreamt of potholes.', 1: 'Well, I am up now.', 0: 'I would sleep better on the road divider.',
     },
   },
   team: {
@@ -85,7 +85,7 @@ export const PEOPLE = {
     time: 1.8, sway: 9, upset: 2.6, hit: 12, fast: 0, thrill: 4, horn: -2,
     say: {
       hail: ['The final starts in ten minutes and we have the only bat!', 'Room for a team? Some of us are small.'], start: ['Chala! Openers, pad up in the car!'], near: ['Howzat!', 'Off the edge!'], slide: ['What a swing!', 'Reverse swing!'], sway: ['Coach! He is standing on my face!'], hit: ['Clean bowled!', 'No ball!'], slow: ['This is a Test match.'], low: 'They are giving them a walkover!', horn: ['Horn! Horn! Horn!'],
-      3: 'We won the toss! You are man of the match!', 2: 'Second innings, but we made it.', 1: 'We only lost by a car journey.', 0: 'We will play on the footpath!',
+      3: 'We won the toss! You are man of the match!', 2: 'Second innings, but we made it.', 1: 'We only lost by a car journey.', 0: 'You are out! Clean out!',
     },
   },
   shopper: {
@@ -93,7 +93,7 @@ export const PEOPLE = {
     time: 4, sway: 5.4, upset: 3.4, hit: 26, fast: 85, thrill: 0, horn: 4,
     say: {
       hail: ['Fifty percent off! I bought twice as much.', 'Do not tell my husband how many bags you saw.'], start: ['Careful, one of these is a dinner set.', 'Which bag has the glasses? Drive as if all of them.'], sway: ['The bags are sliding!', 'That was the dinner set.'], bump: ['Clink. Did you hear a clink?'], hit: ['Now it is a jigsaw set!'], fast: ['The sale is over, there is no hurry!'], low: 'I kept the receipts, and I will add you to them.', horn: ['I have a headache from the sale already.'], calm: ['And did you hear about the Patils?', 'Forty rupees. For THIS. Imagine.'],
-      3: 'Nothing broken! Here, a free tea towel.', 2: 'Five glasses is enough for anybody.', 1: 'It was a set of six.', 0: 'Out! Everybody out, take the bags!',
+      3: 'Nothing broken! Here, a free tea towel.', 2: 'Five glasses is enough for anybody.', 1: 'It was a set of six.', 0: 'I am counting the broken plates. All of them.',
     },
   },
   dancer: {
@@ -101,7 +101,7 @@ export const PEOPLE = {
     time: 2.1, sway: 7.6, upset: 3.4, hit: 18, fast: 0, thrill: 2, horn: 0,
     say: {
       hail: ['The tabla has started. I can feel it.', 'My hair took four hours. Drive carefully but NOW.'], start: ['One, two, three… drive!'], near: ['What footwork!'], slide: ['That was a perfect pirouette.'], sway: ['My eyeliner is on my ear!', 'Hold the turn, do not throw it!'], hit: ['My ankle bells!'], slow: ['They are on the slow part. So are we.'], low: 'They have sent on the magician instead.',
-      3: 'Straight to the stage! That one is for you!', 2: 'I will skip the first verse.', 1: 'I will bow with the others.', 0: 'I will dance there myself!',
+      3: 'Straight to the stage! That one is for you!', 2: 'I will skip the first verse.', 1: 'I will bow with the others.', 0: 'I could have danced there by now!',
     },
   },
   doctor: {
@@ -109,7 +109,7 @@ export const PEOPLE = {
     time: 1.65, sway: 99, upset: 0, hit: 26, fast: 0, thrill: 1, horn: 0,
     say: {
       hail: ['They need me in theatre. The hospital kind!', 'Emergency! Mine is not the car, please.'], start: ['Drive! And please do not add to my list.'], near: ['I have seen how that one ends.'], slide: ['My pulse is 140. That is a lot.'], hit: ['I am a doctor, not a passenger airbag!', 'Is anybody hurt? I am free in an hour.'], slow: ['The patient will recover before we arrive.'], low: 'They are reading the manual without me.', horn: ['Yes, clear the way!'],
-      3: 'Just in time. You may have saved a life today!', 2: 'They kept him talking. Well done.', 1: 'He got better by himself.', 0: 'I will take the ambulance!',
+      3: 'Just in time. You may have saved a life today!', 2: 'They kept him talking. Well done.', 1: 'He got better by himself.', 0: 'The ambulance would have been gentler!',
     },
   },
   couple: {
@@ -117,7 +117,7 @@ export const PEOPLE = {
     time: 6.5, sway: 5, upset: 3.4, hit: 28, fast: 64, thrill: 0, horn: 5,
     say: {
       hail: ['Anywhere with a view. (Take the long way!)', 'He said he has a car. Is this the car?'], start: ['So… do you also like… roads?'], sway: ['Oh! Sorry. Sorry! You first.', 'That is my chai on your shirt.'], bump: ['I was about to say something romantic.'], hit: ['Is it always this exciting with you?'], fast: ['We are not in a hurry, dada!'], low: 'She is texting her sister. I can see it.', horn: ['Dada! She was just about to laugh!'], calm: ['You like misal too? No way!', 'Look, the lights are pretty.'],
-      3: 'She said yes to a second date!', 2: 'She said "maybe". That is good, no?', 1: 'She said she has a cousin like you.', 0: 'She has got out. I should also get out.',
+      3: 'She said yes to a second date!', 2: 'She said "maybe". That is good, no?', 1: 'She said she has a cousin like you.', 0: 'She has stopped talking to both of us.',
     },
   },
   family: {
@@ -126,7 +126,7 @@ export const PEOPLE = {
     say: {
       hail: ['All four of us, and the tiffin. Picnic!', 'Holiday! We have packed for a month. It is one day.'], start: ['Bye bye, Pune! Are we there yet?'], sway: ['Baba, I feel sick!', 'The tiffin is open!', 'Hold on to Chintu!'], bump: ['Again! Again!', 'My tea!'],
       hit: ['Is everybody all right?', 'Not in front of the children!'], fast: ['Aho, tell him to slow down.'], low: 'We should have taken the train.', horn: ['Chintu, do not copy him.'], calm: ['Look, sugarcane!', 'I spy with my little eye…', 'Anyone for bhel?'],
-      3: 'Best picnic ever! Take some bhel.', 2: 'Lovely. Chintu, say thank you.', 1: 'Next time, the train.', 0: 'Stop, stop! Chintu is going to be sick!',
+      3: 'Best picnic ever! Take some bhel.', 2: 'Lovely. Chintu, say thank you.', 1: 'Next time, the train.', 0: 'Chintu has been sick. In the tiffin.',
     },
   },
   groom: {
@@ -135,7 +135,7 @@ export const PEOPLE = {
     say: {
       hail: ['My wedding started ten minutes ago!', 'The horse has run away. Can you do forty horses?'], start: 'Go! She will marry the caterer!', near: ['Ha! Like a film!', 'My horse was slower!'], slide: ['The turban! Mind the turban!'], sway: ['My pheta is slipping!'],
       hit: ['Not the sherwani!', 'I need to arrive in one piece!'], slow: ['The priest is on his third chai.'], low: 'Her mother is calling. Again.', horn: ['Yes! Tell everybody!'],
-      3: 'Just in time! You must stay for the food.', 2: 'They are still singing. Phew!', 1: 'We missed the first half…', 0: 'I will take the horse!',
+      3: 'Just in time! You must stay for the food.', 2: 'They are still singing. Phew!', 1: 'We missed the first half…', 0: 'I should have waited for the horse!',
     },
   },
   band: {
@@ -143,7 +143,7 @@ export const PEOPLE = {
     time: 2, sway: 11, upset: 2, hit: 13, fast: 0, thrill: 3, horn: -5,
     say: {
       hail: ['The groom is on the horse and there is no music!', 'Mind the tuba. It is older than you.'], start: ['And a-one, and a-two, and a-GO!'], near: ['Cymbal crash! Nearly.'], slide: ['Trombone slide!'], sway: ['The tuba is on my foot.'], hit: ['Wrong note! WRONG NOTE!'], slow: ['Is this a funeral?'], low: 'They have hired a man with a phone.', horn: ['Paa-pa-paaa!', 'In tune! Again!', 'You are hired!'],
-      3: 'Perfect timing! This tune is for you!', 2: 'We will start from the chorus.', 1: 'They danced to a ringtone.', 0: 'We will march there!',
+      3: 'Perfect timing! This tune is for you!', 2: 'We will start from the chorus.', 1: 'They danced to a ringtone.', 0: 'We could have marched there by now!',
     },
   },
   warkari: {
@@ -151,7 +151,7 @@ export const PEOPLE = {
     time: 5, sway: 5.2, upset: 3, hit: 28, fast: 88, thrill: 0, horn: 4,
     say: {
       hail: ['Ram Krishna Hari! We usually walk. Today, knees.', 'Room for three, and a veena?'], start: ['Gyanba Tukaram! Gyanba Tukaram!'], sway: ['We have lost the second verse.', 'The tulsi! Hold the tulsi!'], bump: ['Hari, Hari!'], hit: ['Vitthala! That was close.'], fast: ['The temple has stood 700 years. It will wait.'], low: 'Walking was quicker for the soul.', horn: ['He is singing in another key.'], calm: ['Vitthal, Vitthal…', 'You have a very peaceful taxi.'],
-      3: 'May every light be green for you!', 2: 'Hari bless you. And your brakes.', 1: 'We will pray for your driving.', 0: 'We walk. We have always walked.',
+      3: 'May every light be green for you!', 2: 'Hari bless you. And your brakes.', 1: 'We will pray for your driving.', 0: 'Seven hundred years on foot, and now we know why.',
     },
   },
   newlyweds: {
@@ -167,7 +167,7 @@ export const PEOPLE = {
     time: 1.9, sway: 99, upset: 0, hit: 10, fast: 0, thrill: 5, horn: 0,
     say: {
       hail: ['Five hours up, and no bus down!', 'The map said "easy". The map lied.'], start: 'To the nearest misal. Fast!', near: ['Whoa! Scarier than the fort!', 'Again!'], slide: ['This beats trekking!'], hit: ['My knees have had worse.'], slow: ['We came down faster on foot.'],
-      low: 'I am eating the map.', horn: ['Echo point!'], 3: 'Legend! Misal is on us.', 2: 'Made it. I cannot feel my legs.', 1: 'The kitchen is closed…', 0: 'We will walk. We are used to it.',
+      low: 'I am eating the map.', horn: ['Echo point!'], 3: 'Legend! Misal is on us.', 2: 'Made it. I cannot feel my legs.', 1: 'The kitchen is closed…', 0: 'The fort was easier than this.',
     },
   },
   farmer: {
@@ -175,7 +175,7 @@ export const PEOPLE = {
     time: 4.6, sway: 5, upset: 3.6, hit: 30, fast: 80, thrill: 0, horn: 3,
     say: {
       hail: ['Ram Ram! Any room for me and my basket?', 'City prices today! If I get there.'], start: 'Easy now. There are eggs under the methi.', sway: ['The eggs, the eggs!', 'My bullocks corner better.'], bump: ['That was one egg.', 'Two eggs.'], hit: ['Omelette!'], fast: ['Is it raining, that you run?'],
-      low: 'There is more egg on me than in here.', horn: ['Even my buffalo is quieter.'], calm: ['Good rain this year.', 'You drive like a farmer. Good.'], 3: 'Not one broken! Take some brinjals.', 2: 'Most of them made it.', 1: 'Do you sell omelettes?', 0: 'Let me down. I will flag a tractor.',
+      low: 'There is more egg on me than in here.', horn: ['Even my buffalo is quieter.'], calm: ['Good rain this year.', 'You drive like a farmer. Good.'], 3: 'Not one broken! Take some brinjals.', 2: 'Most of them made it.', 1: 'Do you sell omelettes?', 0: 'I should have waited for a tractor.',
     },
   },
   dholi: {
@@ -183,7 +183,7 @@ export const PEOPLE = {
     time: 1.9, sway: 99, upset: 0, hit: 9, fast: 0, thrill: 4, horn: -5,
     say: {
       hail: ['My pathak is starting without me!', 'One show down, four to go!'], start: 'Play the horn, I will play the dhol!', near: ['Dhin tak!', 'What timing!'], slide: ['Dha dha dhin!'], hit: ['Off the beat!'], slow: ['This is a lullaby.'], low: 'They have given my dhol to my cousin.', horn: ['Dhin!', 'Yes! With the beat!', 'Again! Dhin tak tak!'],
-      3: 'Ek number! Come and dance!', 2: 'I can hear them. Thanks!', 1: 'They are packing up…', 0: 'I will drum my way home!',
+      3: 'Ek number! Come and dance!', 2: 'I can hear them. Thanks!', 1: 'They are packing up…', 0: 'You have lost the beat. Completely.',
     },
   },
   fair: {
@@ -199,7 +199,7 @@ export const PEOPLE = {
     time: 4.6, sway: 4.8, upset: 3.6, hit: 28, fast: 84, thrill: 0, horn: 4,
     say: {
       hail: ['The food! The food! I cannot do up my seat belt.', 'She wore RED. To a wedding. I have photographs.'], start: ['Gently. There is shrikhand in here.'], sway: ['The basundi is moving!', 'I had the third helping for this?'], bump: ['Oof! That was a jamun.'], hit: ['And I thought the uncle\'s dancing was bad!'], fast: ['The wedding is over, beta. Slow down.'], low: 'I would rather listen to the DJ again.', horn: ['Is that the band again?'], calm: ['The paneer was dry, no?', 'Very nice boy. Is he married?'],
-      3: 'Lovely ride! We will find you a wife.', 2: 'All right. The band was worse.', 1: 'I will tell everybody at the next wedding.', 0: 'Let us out, we need to lie down!',
+      3: 'Lovely ride! We will find you a wife.', 2: 'All right. The band was worse.', 1: 'I will tell everybody at the next wedding.', 0: 'We need to lie down. For a week.',
     },
   },
 };
@@ -221,7 +221,7 @@ const solid = { rim: 0, spill: 0, cool: 0 };
 export const CARGO = {
   misal: { name: 'Hot misal', meter: 'Misal left', from: [['Kaku\'s misal stall', 'cook', 0], ['Wedding kitchen', 'cook', 1]], wants: 'No hard corners: it sloshes', color: '#ff6a3a', rim: 0.27, spill: 100, sway: 99, upset: 0, shake: 1.6, hit: 26, cool: 0,
     say: { hail: ['Forty plates of misal. Full to the top!', 'Office lunch. They are already angry.'], start: 'Take the corners gently!', sway: ['The rassa is going over!', 'Splash!', 'My shirt! My misal!'], bump: ['Slosh, slosh…'], hit: ['There goes the farsan!'], low: 'Is there any misal left?',
-      3: 'Every drop! Have a plate, extra spicy.', 2: 'A bit spilt. Add more pav.', 1: 'That is dry bhaji now.', 0: 'You have delivered an empty pot.' } },
+      3: 'Every drop! Have a plate, extra spicy.', 2: 'A bit spilt. Add more pav.', 1: 'That is dry bhaji now.', 0: 'So we are delivering an empty pot.' } },
   idol: { name: 'Ganpati idol', meter: 'Idol safe', from: [['Tambe the sculptor', 'artist', 0], ['Mandal committee', 'kurta', 2]], wants: 'No bumps: mind cobbles and kerbs', color: '#ffc83d', ...solid, sway: 4.9, upset: 3.6, shake: 9, hit: 46,
     say: { hail: ['Three months of work. Please, no bumps.', 'The whole lane is waiting for him.'], start: 'Bappa is on board. Savkash!', sway: ['Hold him steady!', 'The garland is slipping!'], bump: ['Not over the bumps!', 'Go round it!'], hit: ['Careful with Bappa!'], low: 'I can hardly look.',
       3: 'Perfect! Ganpati Bappa Morya!', 2: 'A small touch-up and he is ready.', 1: 'I will be painting all night.', 0: 'He needs to go back to the workshop.' } },

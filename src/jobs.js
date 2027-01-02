@@ -230,6 +230,8 @@ export function needs(job) {
   return { pace: soft ? 'slow' : fast ? 'fast' : 'steady', max, min: fast && p?.thrill ? 60 : 0, rules: rules.slice(0, 3) };
 }
 /** What cost the stars, in words. */
+/** What they say on arrival when they pay less. */
+const GRUMBLE = ['I pay for the road, not for the ride.', 'No tip. You know why.', 'Here. Count it, it is less.', 'We are here. Let us never talk about this.'];
 const BLAME = { time: 'took too long', hard: 'braked or turned too hard', fast: 'went too fast', bumps: 'too many bumps', hit: 'too many knocks', horn: 'too much horn' };
 
 /** What a job pays for a route of dist metres, before tips. */
@@ -254,7 +256,9 @@ export class Trip {
     this.t = 0;
     this.patience = 100; this.load = 100;
     this.sx = this.sz = this.wx = this.wz = 0; // where the liquid has swung to, and how fast
-    this.over = null; // 'quit' | 'ruined' | 'boom'
+    this.over = null; // 'boom': the truck is in no state to go on
+    this.way = 0; // share of the way behind them
+    this.cut = 0; // once patience or load has run out: the share of the fare they still pay
     this.style = 0; // rupees earned by showing off
     this.horns = 0;
     this.quiet = 0; this.calm = 0; this.lowSaid = false; this.said = {};
@@ -274,6 +278,9 @@ export class Trip {
     this.quiet = 3.6;
     return true;
   }
+
+  /** The last word, on arrival. */
+  farewell() { if (this.cut) this.lines.push({ who: this.p?.name || this.c.who, text: pick(GRUMBLE) }); else this.say(this.stars, true); }
 
   /** How shaky the ride is right now: rough road under turning wheels. 0 = smooth, 1 = off road at speed. */
   static shake(car) {
@@ -310,7 +317,7 @@ export class Trip {
       if (kmh < 9 && this.t > 8) this.idle = (this.idle || 0) + dt; else this.idle = 0;
       if (this.idle > 5) this.say('slow');
       this.patience = clamp(this.patience - d * dt, 0, 100);
-      if (this.patience <= 0) this.over = 'quit';
+      if (this.patience <= 0) this._fed(p);
     }
     if (c) {
       let d = cost('bumps', shake * c.shake);
@@ -332,10 +339,17 @@ export class Trip {
       this.blowing = !!c.wind && kmh > c.wind;
       if (c.cool && this.calm > 0.6) { d -= c.cool; if (this.calm > 4 && this.calm < 4.05 && this.load < 80) this.say('calm'); }
       this.load = clamp(this.load - d * dt, 0, 100);
-      if (this.load <= 0) this.over = c.boom ? 'boom' : 'ruined';
+      if (this.load <= 0) { if (c.boom) this.over = 'boom'; else this._fed(c); }
     }
-    if (!this.lowSaid && Math.min(p ? this.patience : 100, c ? this.load : 100) < 28) { this.lowSaid = true; this.say('low', true); }
+    if (!this.lowSaid && !this.cut && Math.min(p ? this.patience : 100, c ? this.load : 100) < 28) { this.lowSaid = true; this.say('low', true); }
     if (this.over) this.say(0, true);
+  }
+
+  /** They have had enough. They stay, but pay only for the way so far, and never less than half. */
+  _fed(q) {
+    if (this.cut) return;
+    this.cut = clamp(this.way, 0.5, 1);
+    this.lines.push({ who: q === this.c ? q.who : q.name, text: pick(q.say[0]) }); this.quiet = 3.6;
   }
 
   /** A crash. power is 0 to 1. */
@@ -370,6 +384,7 @@ export class Trip {
 
   get stars() {
     if (this.over) return 0;
+    if (this.cut) return this.cut >= 0.9 ? 1 : 0; // so close
     const grade = (v, a, b) => (v >= a ? 3 : v >= b ? 2 : 1);
     // Patience runs down with time even on a perfect ride, so it is judged more kindly than the load.
     return Math.min(this.p ? (this.p.fast ? grade(this.patience, 72, 40) : grade(this.patience, 48, 22)) : 3, this.c ? grade(this.load, 80, 48) : 3);
@@ -392,6 +407,7 @@ export class Trip {
   pay() {
     if (this.over) return { fare: 0, tip: 0, quick: 0, style: 0, total: 0 };
     const { fare } = this, w = this.twist;
+    if (this.cut) { const part = Math.round((fare * this.cut) / 5) * 5; return { fare: part, tip: 0, quick: 0, style: 0, total: part }; }
     const tip = Math.round((fare * [0, 0, 0.3, 0.8][this.stars] * (w?.tip || 1)) / 5) * 5;
     const quick = this.c ? Math.round((fare * 0.5 * this.prompt * (w?.quick || 1)) / 5) * 5 : 0;
     const style = Math.round(this.style / 5) * 5;
