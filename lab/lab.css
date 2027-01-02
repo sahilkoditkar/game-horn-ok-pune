@@ -1,0 +1,75 @@
+/* The game's own printed-poster look: cream paper, ink, vermilion, teal, sunflower. */
+:root { --cream: #fff4e0; --ink: #17191f; --red: #ff4b2b; --teal: #00a896; --sun: #ffc83d; --dim: #6b6250; --head: "Barlow Condensed", "Avenir Next Condensed", "Roboto Condensed", "Arial Narrow", system-ui, sans-serif; }
+* { box-sizing: border-box; margin: 0; min-width: 0; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+body { display: flex; flex-direction: column; background: var(--ink); color: var(--ink); color-scheme: light; font: 500 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; user-select: none; -webkit-user-select: none; }
+[hidden] { display: none !important; }
+button, select { font: inherit; color: inherit; border: 0; border-radius: 0; cursor: pointer; }
+:focus-visible { outline: 3px solid var(--red); outline-offset: 2px; }
+
+header { flex: none; background: var(--cream); display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; padding: 10px 16px; }
+h1 { font: italic 800 32px/1 var(--head); letter-spacing: -.01em; }
+#views { display: flex; background: #17191f17; }
+#views button { min-height: 44px; padding: 0 16px; background: none; font: italic 800 20px/1 var(--head); white-space: nowrap; }
+#views button[aria-pressed=true] { background: var(--ink); color: var(--cream); }
+.pick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: auto; }
+.pick label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.pick select, .pick button { min-height: 44px; padding: 0 12px; background: #17191f17; font-weight: 600; }
+.pick select { padding-right: 8px; }
+#again { background: var(--red); color: #2a0700; }
+
+main { flex: 1; position: relative; min-height: 0; overflow: hidden; touch-action: none; }
+canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#panes { position: absolute; inset: 0; pointer-events: none; }
+.pane { position: absolute; color: var(--cream); text-shadow: 0 1px 3px #000b; border: 0 solid var(--ink); background: linear-gradient(#17191f8c, #17191f00 104px); }
+.pane .tag { position: absolute; left: 12px; top: 12px; max-width: calc(100% - 24px); display: grid; grid-template-columns: auto 1fr; column-gap: 9px; align-items: center; }
+.pane b { font: italic 800 30px/1 var(--head); grid-row: span 2; background: var(--c); color: var(--ink); text-shadow: none; padding: 7px 12px 8px 10px; transform: skewX(-8deg); }
+.pane strong { font: italic 800 25px/1 var(--head); }
+.pane small { font-size: 14px; line-height: 1.25; }
+.pane .kmh { position: absolute; right: 14px; bottom: 10px; font: italic 800 46px/.9 var(--head); font-variant-numeric: tabular-nums; text-align: right; }
+.pane .kmh i { display: block; font: 600 15px/1.1 var(--head); }
+
+#say { position: absolute; left: 50%; bottom: 74px; transform: translateX(-50%); background: var(--ink); color: var(--cream); padding: 9px 16px; font-size: 15px; width: max-content; max-width: calc(100% - 32px); text-align: center; pointer-events: none; transition: opacity .3s; }
+#say:empty, #say.off { opacity: 0; }
+kbd { font: 600 14px/1 inherit; background: var(--cream); color: var(--ink); padding: 2px 6px; }
+
+#touch { position: absolute; inset: auto 0 0; height: min(190px, 46%); display: flex; }
+#slide { flex: 1; position: relative; touch-action: none; }
+#slide span { position: absolute; left: 16px; bottom: 16px; color: var(--cream); font-size: 14px; text-shadow: 0 1px 3px #000c; transition: opacity .3s; }
+#slide i { position: absolute; width: 64px; height: 64px; margin: -32px; border-radius: 50%; background: #fff4e0cc; box-shadow: 0 0 0 3px var(--ink); opacity: 0; pointer-events: none; }
+#slide.on i { opacity: 1; } #slide.on span { opacity: 0; }
+.pedals { display: flex; align-items: flex-end; gap: 10px; padding: 0 14px 14px 0; }
+.pedals button { touch-action: none; width: 74px; height: 74px; background: #17191fb8; color: var(--cream); font: italic 800 20px/1 var(--head); box-shadow: inset 0 0 0 2px #fff4e099; }
+.pedals button:last-child { height: 112px; background: #00a896d9; color: #001f1b; }
+.pedals button.on { background: var(--sun); color: var(--ink); }
+.has-touch #say { bottom: auto; top: 76px; }
+/* All three above each other on a phone: the pedals get a strip of their own, so they hide no car. */
+.strip #touch { height: var(--strip); background: var(--ink); } .strip .pedals { align-items: center; padding: 0 12px 0 0; } .strip .pedals button, .strip .pedals button:last-child { height: 72px; }
+.strip #say { top: calc((100% - var(--strip)) / 3 - 8px); transform: translate(-50%, -100%); }
+
+#diff { position: absolute; inset: 0 0 0 auto; width: min(720px, 100%); background: var(--cream); overflow: auto; touch-action: pan-y; padding: 22px 24px 28px; }
+#diff h2 { font: italic 800 32px/1.05 var(--head); margin-bottom: 14px; }
+#diff h3 { font: italic 800 25px/1 var(--head); display: flex; align-items: center; gap: 10px; margin: 20px 0 6px; }
+#diff h3 i { background: var(--c); padding: 5px 10px 6px; transform: skewX(-8deg); }
+#diff p { max-width: 64ch; margin-bottom: 6px; }
+#diff .bars { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px 12px; align-items: center; margin: 8px 0 4px; }
+#diff .bars u { height: 18px; background: var(--c); text-decoration: none; }
+#diff .bars em { font: 600 18px/1 var(--head); font-variant-numeric: tabular-nums; }
+#diff .note { color: var(--dim); font-size: 14px; }
+#diff button { min-height: 44px; padding: 0 20px; background: var(--ink); color: var(--cream); font: italic 800 20px/1 var(--head); margin-top: 16px; }
+
+#load { position: absolute; inset: 0; background: var(--cream); display: grid; place-content: center; gap: 12px; justify-items: center; }
+#load b { font: italic 800 52px/1 var(--head); } #load div { width: 240px; height: 10px; background: #17191f1f; transform: skewX(-20deg); } #load i { display: block; height: 100%; width: 0; background: var(--red); }
+
+@media (max-width: 760px) {
+  header { padding: 8px 12px; gap: 6px 8px; } h1 { font-size: 26px; flex: 1 1 0; white-space: nowrap; } .pick { display: contents; }
+  .pick button, .pick select { padding: 0 10px; } #info { font-size: 15px; } #views { order: 1; flex: 1 0 100%; } #views button { flex: 1; padding: 0 4px; } .pick select { order: 2; flex: 1 1 0; } #again { order: 3; }
+  .pane .tag { left: 8px; top: 8px; } .pane b { font-size: 23px; padding: 5px 9px 6px 8px; } .pane strong { font-size: 21px; } .pane small { display: none; } .pane .kmh { font-size: 34px; right: 10px; top: 8px; bottom: auto; }
+}
+@media (max-height: 480px) {
+  h1 { display: none; } header { padding: 4px 8px; flex-wrap: nowrap; gap: 6px; } .pick { display: contents; } #views { order: 0; flex: none; } #views button { flex: none; padding: 0 9px; font-size: 18px; }
+  .pick select { order: 1; flex: 1 1 0; padding: 0 6px; font-size: 16px; } .pick button { order: 2; flex: none; padding: 0 9px; font-size: 15px; white-space: nowrap; }
+  .pane small { display: none; } .pane .kmh { top: 8px; bottom: auto; font-size: 34px; } .pedals button, .pedals button:last-child { height: 66px; } .pedals button:last-child { height: 84px; }
+}
+@media (max-height: 480px) and (max-width: 760px) { #info { font-size: 0; order: 3; } #info::after { content: "Info"; font-size: 15px; } .pick select { padding: 0 4px; } }
+@media (prefers-reduced-motion: reduce) { #say, #slide span { transition: none; } }
