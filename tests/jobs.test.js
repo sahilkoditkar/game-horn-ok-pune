@@ -120,6 +120,22 @@ test('Aaji and the firecrackers cannot be rushed', () => {
   assert.equal(t.pay().total, 0);
 });
 
+test('nobody gets out: when patience or the load runs out they pay for the way so far, at least half', () => {
+  for (const id of ['aaji', 'student', 'idol', 'pots']) {
+    for (const [way, share, stars] of [[0.1, 0.5, 0], [0.5, 0.5, 0], [0.8, 0.8, 0], [0.95, 0.95, 1], [1, 1, 1]]) {
+      const t = new Trip({ ...job(id), fare: 200 }, DIST), still = { ax: 0, ay: 0, slip: 0, speed: 10, vf: 10, surface: 'asphalt', gap: 0 };
+      t.way = way; t.patience = t.load = 0.0001; t.hit(1); t.update(1 / 60, still);
+      assert.equal(t.over, null, `${id} stays`);
+      assert.equal(t.pay().total, 200 * share, `${id} at ${way}`);
+      assert.equal(t.pay().tip, 0); assert.equal(t.stars, stars);
+      // Agreed is agreed: driving on does not change the price, nor does it end the trip.
+      t.way = 1; for (let i = 0; i < 600; i++) t.update(1 / 60, still);
+      assert.equal(t.over, null); assert.equal(t.pay().total, 200 * share);
+      t.farewell(); assert.ok(t.lines.at(-1).text);
+    }
+  }
+});
+
 test('the student likes speed and dislikes dawdling', () => {
   assert.ok(ride('student', { v: 22 }).patience > ride('student', { v: 9 }).patience + 20);
 });

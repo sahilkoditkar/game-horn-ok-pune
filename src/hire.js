@@ -292,34 +292,29 @@ export class HireMode {
   /** The trip is over, well or badly. */
   _finish(at) {
     const { trip } = this, j = trip.job, pay = trip.pay(), stars = trip.stars;
-    if (!trip.over) trip.say(stars, true);
+    if (!trip.over) trip.farewell();
     this._speak();
     book.cash += pay.total; book.save();
     this.earned += pay.total;
-    this.done.push({ job: j, title: jobTitle(j), color: jobColor(j), to: this.drop.name, stars, over: trip.over, blame: trip.blame, ...pay });
+    this.done.push({ job: j, title: jobTitle(j), color: jobColor(j), to: this.drop.name, stars, over: trip.over, cut: trip.cut, blame: trip.blame, ...pay });
     // Everyone gets out and goes on their way.
-    if (at || trip.over === 'quit') {
-      const spot = at || this._here();
-      if (j.person) for (const m of this._party(spot, j, stars > 1)) this.leaving.push({ m, t: 9 });
-      if (j.person && j.cargo) this.leaving.push({ m: this._stand(spot, 'aaji', 1, { load: 'pot' }, 1.1), t: 9 });
-      if (!j.person && stars > 1) this.leaving.push({ m: this._stand(spot, 'kurta', 1, { wave: true }), t: 9 });
+    if (at) {
+      if (j.person) for (const m of this._party(at, j, stars > 1)) this.leaving.push({ m, t: 9 });
+      if (j.person && j.cargo) this.leaving.push({ m: this._stand(at, 'aaji', 1, { load: 'pot' }, 1.1), t: 9 });
+      if (!j.person && stars > 1) this.leaving.push({ m: this._stand(at, 'kurta', 1, { wave: true }), t: 9 });
     }
     this.load_?.removeFromParent(); this.load_ = null;
     this.drop.ring.remove(); this.drop = null;
     this.trip = null; this.setRoute(null);
     const c = this.car;
-    if (stars) {
+    if (trip.cut) { audio.chime(false); this.hud.banner(rupees(pay.total), `${Math.round(trip.cut * 100)}% of the fare, no tip${trip.blame ? ': ' + trip.blame : ''}`, 3400); }
+    else if (stars) {
       if (stars > 1) this.fx.particles.confetti(c.x, c.y + 1, c.z, stars * 22);
       audio.chime(stars === 3);
       const extra = [pay.tip && `tip ${rupees(pay.tip)}`, pay.quick && `quick ${rupees(pay.quick)}`, pay.style && `style ${rupees(pay.style)}`].filter(Boolean).join(' + ');
       this.hud.banner(rupees(pay.total), `${'★'.repeat(stars)}${'☆'.repeat(3 - stars)} ${trip.blame || (extra ? 'with ' + extra : 'no tip')}`, 3200, 'good');
-    } else { audio.ui('no'); this.hud.banner(trip.over === 'boom' ? 'BOOM!' : trip.over === 'quit' ? 'They got out!' : 'Ruined!', 'No fare for this one', 3000); }
+    } else { audio.ui('no'); this.hud.banner('BOOM!', 'No fare for this one', 3000); }
     this.phase = 'pause'; this.wait = 3.4;
-  }
-  /** A stand-in stop beside the car, wherever it is. */
-  _here() {
-    const c = this.car, l = c.halfW + 1.3;
-    return { x: c.x, z: c.z, h: c.h, wx: c.x + Math.cos(c.h) * l, wz: c.z - Math.sin(c.h) * l };
   }
 
   _endShift() {
@@ -584,9 +579,11 @@ export class HireMode {
     if (this.phase === 'free') { if (!this._swap()) this.hud.prompt(null); this._goodbye(dt); return; }
     const { car } = this, inside = (p) => Math.hypot(p.x - car.x, p.z - car.z) < p.r + 1;
     if (this.phase === 'look' || this.phase === 'ride') {
-      if (this.trip?.over) {
-        if (this.trip.over === 'boom') this._boom(); else this._finish(null);
-        return;
+      if (this.trip?.over) { this._boom(); return; }
+      if (this.trip) {
+        const t = this.trip;
+        if (this.guide && this.goal === this.drop) t.way = clamp01(1 - this.guide.left / Math.max(1, t.dist));
+        if (t.cut && !t.told) { t.told = true; audio.ui('no'); this.hud.banner(t.c && t.load <= 0 ? 'Ruined!' : 'Fed up!', `${t.p ? 'Drop them' : 'Deliver it'} for ${rupees(t.pay().total)}, no tip`, 3600); }
       }
       if (this.phase === 'look' && this._swap()) return;
       const at = this.phase === 'ride' ? (inside(this.drop) ? this.drop : null) : this.offers.find(inside);
@@ -703,7 +700,8 @@ export class HireMode {
     let h = '';
     if (t) {
       const bar = (name, v, note = '') => `<div class="tm ${v < 28 ? 'bad' : v < 60 ? 'mid' : ''}"><label>${name}</label><em>${note || Math.round(v) + '%'}</em><div class="bar"><i style="width:${Math.round(v)}%"></i></div></div>`;
-      h = `<h4 style="--c:${jobColor(t.job)}">${jobTitle(t.job)}</h4>${needsCard(t.needs, this._warn())}${t.p ? bar('Patience', t.patience) : ''}${t.c ? bar(t.c.meter, t.load) : ''}${t.c && !t.p ? bar('Quick bonus', t.prompt * 100, rupees(t.pay().quick)) : ''}`;
+      const less = t.cut ? `Pays ${rupees(t.pay().total)}` : '';
+      h = `<h4 style="--c:${jobColor(t.job)}">${jobTitle(t.job)}</h4>${needsCard(t.needs, this._warn())}${t.p ? bar('Patience', t.patience, t.patience <= 0 ? less : '') : ''}${t.c ? bar(t.c.meter, t.load, t.load <= 0 ? less : '') : ''}${t.c && !t.p && !t.cut ? bar('Quick bonus', t.prompt * 100, rupees(t.pay().quick)) : ''}`;
     } else if (this.phase === 'look' && this.goal?.job) {
       const j = this.goal.job;
       h = `<h4 style="--c:${jobColor(j)}">${jobTitle(j)}</h4><p class="fare"><b>${rupees(j.fare)}</b> to ${STOP[j.to].name}</p><p class="say">“${j.hail}”</p>${needsCard(needs(j))}<p class="w">${jobWants(j)}</p>${twistOf(j) ? `<p class="tw">${twistOf(j).text}</p>` : ''}`;
